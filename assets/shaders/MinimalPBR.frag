@@ -5,6 +5,7 @@
 #extension GL_EXT_demote_to_helper_invocation : require
 
 #define USE_NORMAL_MAPPING
+#define NORMAL_MAPPING_SHADOWS
 #define SOFT_SHADOWS
 #define TRANSLUCENCY
 
@@ -275,12 +276,79 @@ void main()
             shadow = pow(shadow, 2.2);
         }
 
-        litColor += shadow * lcol * dirResponse;
+        float normalShadow = 1.0;
+        #ifdef NORMAL_MAPPING_SHADOWS
+        {
+            // Technique invented by Boris Vorontsov: 
+            // http://enbdev.com/doc_normalmappingshadows.htm
+            // This is independent implementation of the same idea.
+
+            const int   NUM_STEPS      = 8;
+            const float TEXEL_RAD      = 25.0;
+            const float NORMAL_SCALING = 5.0;
+            const float PENUMBRA_WIDTH = 0.6;
+
+            vec2 uv0 = vInData.TexCoord;
+
+            vec3 lDir3 = uEnv.LightDir;
+
+            float sinAlpha = dot(lDir3, N);
+            float cosAlpha = sqrt(1.0 - sinAlpha*sinAlpha);
+
+            vec2 lDir2  = vec2(1.0, sinAlpha/cosAlpha);
+
+            vec2 uvlDir = vec2(dot(lDir3, B), dot(lDir3, -T));
+
+            if (length(uvlDir) > 0.005)
+                uvlDir = normalize(uvlDir);
+
+            vec2  textureSize = vec2(textureSize(sNormalMap, 0));
+            float texelSize = 1.0 / max(textureSize.x, textureSize.y);
+
+            float maxT = TEXEL_RAD * texelSize;
+
+            float groundH = 0.0;
+
+            float penumbra = 1.0;
+
+            float oldT = 0.0;
+
+            for (int i=1; i<=NUM_STEPS; i++)
+            {
+                float tfac = float(i) / float(NUM_STEPS);
+                tfac = tfac * tfac;
+
+                float t = tfac * maxT;
+                float dt = t - oldT;
+                oldT = t;
+
+                vec2 uv = uv0 + t * uvlDir;
+
+                vec3 n = 2.0 * texture(sNormalMap, uv).xyz - 1.0;
+                n *= -1.0;
+
+                float dH = dot(n.xy, uvlDir) * dt;
+                groundH += NORMAL_SCALING * dH;
+
+                float lightH = t * lDir2.y;
+
+                float heightDiff  = max(0, groundH - lightH);
+                float availHeight = PENUMBRA_WIDTH * t;
+                float shadowedRatio = heightDiff / availHeight;
+                float penumbraEstimate = 1.0 - clamp(shadowedRatio, 0.0, 1.0);
+                penumbra = min(penumbra, penumbraEstimate);
+            }
+
+            normalShadow = penumbra;
+        }
+        #endif
+
+        litColor += (normalShadow * shadow) * lcol * dirResponse;
 
         #ifdef TRANSLUCENCY
         if(uMaterial.DoubleSided == 1)
         {
-            vec3 translucent = BRDF(-normal, view, uEnv.LightDir, roughness, diffuse, f0);
+            vec3 translucent = DiffuseBRDF(-normal, uEnv.LightDir, diffuse);
 
             litColor += uMaterial.TranslucentColor * shadow * lcol * translucent;
         }

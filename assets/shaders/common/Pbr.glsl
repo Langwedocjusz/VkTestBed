@@ -43,6 +43,14 @@ float Fd_Lambert()
     return 1.0 / PI;
 }
 
+vec3 DiffuseBRDF(vec3 n, vec3 l, vec3 diffuseColor)
+{
+    float NoL = clamp(dot(n, l), 0.0, 1.0);
+
+    vec3 Fd = diffuseColor * Fd_Lambert();
+    return Fd * NoL;
+}
+
 vec3 BRDF(vec3 n, vec3 v, vec3 l, float perceptualRoughness, vec3 diffuseColor, vec3 f0)
 {
     vec3 h = normalize(v + l);

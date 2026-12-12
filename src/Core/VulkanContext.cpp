@@ -120,6 +120,7 @@ VulkanContext::VulkanContext(SystemWindow &window)
     VkPhysicalDeviceExtendedDynamicState3FeaturesEXT dynamicState3Features{};
     dynamicState3Features.sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT;
     dynamicState3Features.extendedDynamicState3ColorBlendEnable = true;
+    dynamicState3Features.extendedDynamicState3AlphaToCoverageEnable = true;
 
     PhysicalDevice = vkbPhysicalDevice.physical_device;
 

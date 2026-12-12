@@ -258,6 +258,7 @@ void MinimalPbrRenderer::RebuildOwnPipelines()
         .SetPolygonMode(VK_POLYGON_MODE_FILL)
         .SetCullMode(VK_CULL_MODE_BACK_BIT, VK_FRONT_FACE_COUNTER_CLOCKWISE)
         .RequestDynamicState(VK_DYNAMIC_STATE_CULL_MODE)
+        .RequestDynamicState(VK_DYNAMIC_STATE_ALPHA_TO_COVERAGE_ENABLE_EXT)
         .OverrideDescriptor(0, mDynamicDS->DescriptorSetLayout())
         .OverrideDescriptor(1, mMaterialDescriptorSetLayout)
         .EnableDepthTest()
@@ -275,8 +276,9 @@ void MinimalPbrRenderer::RebuildOwnPipelines()
         .SetCullMode(VK_CULL_MODE_BACK_BIT, VK_FRONT_FACE_COUNTER_CLOCKWISE)
         .EnableBlending()
         .RequestDynamicState(VK_DYNAMIC_STATE_CULL_MODE)
-        .RequestDynamicState(VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT)
         .RequestDynamicState(VK_DYNAMIC_STATE_DEPTH_COMPARE_OP)
+        .RequestDynamicState(VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT)
+        .RequestDynamicState(VK_DYNAMIC_STATE_ALPHA_TO_COVERAGE_ENABLE_EXT)
         .SetColorFormat(RenderTargetFormat)
         .OverrideDescriptor(0, mDynamicDS->DescriptorSetLayout())
         .OverrideDescriptor(1, mEnvHandler->GetLightingDSLayout())
@@ -506,11 +508,13 @@ void MinimalPbrRenderer::OnUpdate([[maybe_unused]] float deltaTime)
     mCamUBOData.ViewPos              = mCamera.GetPos();
     mCamUBOData.ViewFront            = mCamera.GetFront();
 
-    mUBOData.ShadowMatrices   = mShadowmapHandler->GetMatrices();
-    mUBOData.ShadowBounds     = mShadowmapHandler->GetBounds();
-    mUBOData.ShadowTexelSizes = mShadowmapHandler->GetTexelSizes();
-    mUBOData.AOEnabled        = mEnableAO;
-    mUBOData.DrawExtent       = drawExtent;
+    mUBOData.ShadowMatrices              = mShadowmapHandler->GetMatrices();
+    mUBOData.ShadowBounds                = mShadowmapHandler->GetBounds();
+    mUBOData.ShadowTexelSizes            = mShadowmapHandler->GetTexelSizes();
+    mUBOData.AOEnabled                   = mEnableAO;
+    mUBOData.NormalMappingShadowsEnabled = mEnableNormalMappingShadows;
+    mUBOData.AlphaToCoverageEnabled      = mEnableAlphaToCoverage;
+    mUBOData.DrawExtent                  = drawExtent;
 }
 
 void MinimalPbrRenderer::OnImGui()
@@ -521,7 +525,7 @@ void MinimalPbrRenderer::OnImGui()
     ImGui::Text("Num Double Sided: %zu", mDoubleSidedDrawableKeys.size());
     ImGui::Text("Num Blended: %zu", mBlendedDrawableKeys.size());
 
-    if (ImGui::Checkbox("Enable Z Prepass", &mEnablePrepass))
+    if (ImGui::Checkbox("Z Prepass", &mEnablePrepass))
     {
         if (!mEnablePrepass)
             mEnableAO = false;
@@ -534,7 +538,7 @@ void MinimalPbrRenderer::OnImGui()
 
     if (mEnablePrepass)
     {
-        if (ImGui::Checkbox("Enable Ambient Occlusion", &mEnableAO))
+        if (ImGui::Checkbox("Ambient Occlusion##Toggle", &mEnableAO))
         {
             vkDeviceWaitIdle(mCtx.Device);
 
@@ -542,6 +546,9 @@ void MinimalPbrRenderer::OnImGui()
             RebuildPipelines();
         }
     }
+
+    ImGui::Checkbox("Alpha To Coverage", &mEnableAlphaToCoverage);
+    ImGui::Checkbox("Normal Mapping Shadows", &mEnableNormalMappingShadows);
 
     ImGui::SliderFloat("Directional Factor", &mUBOData.DirectionalFactor, 0.0f, 6.0f);
     ImGui::SliderFloat("Environment Factor", &mUBOData.EnvironmentFactor, 0.0f, 1.0f);
@@ -818,24 +825,33 @@ void MinimalPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
 
         mZPrepassAlphaPipeline.BindDescriptorSet(cmd, mDynamicDS->DescriptorSet(), 0);
 
+        vkCmdSetAlphaToCoverageEnableEXT(cmd, mEnableAlphaToCoverage ? VK_TRUE : VK_FALSE);
+
         auto materialCallback = [this, &stats](VkCommandBuffer cmd, Material &material) {
             mZPrepassAlphaPipeline.BindDescriptorSet(cmd, material.DescriptorSet, 1);
             stats.NumBinds += 1;
         };
 
         auto instanceCallback = [this](VkCommandBuffer cmd, Drawable &drawable, Instance &instance) {
+            // NOTE: Using pragma pack to keep push constant size consistent with one reflected from shaders.
+            // Equivalent fix would be to add padding to shader declarations.
+            #pragma pack(push, 4)
             struct PCData {
                 glm::mat4       Model;
                 VkDeviceAddress VertexBuffer;
                 glm::vec2       TexBoundCenter;
                 glm::vec2       TexBoundExtent;
+                int32_t         AlphaToCoverage;
             };
+            #pragma pack(pop)
+
             // clang-format off
             mZPrepassAlphaPipeline.PushConstants(cmd, PCData{
-                .Model          = instance.TransformRaw,
-                .VertexBuffer   = drawable.VertexAddress,
-                .TexBoundCenter = drawable.TexBoundsCenter,
-                .TexBoundExtent = drawable.TexBoundsExtent,
+                .Model           = instance.TransformRaw,
+                .VertexBuffer    = drawable.VertexAddress,
+                .TexBoundCenter  = drawable.TexBoundsCenter,
+                .TexBoundExtent  = drawable.TexBoundsExtent,
+                .AlphaToCoverage = static_cast<int32_t>(mEnableAlphaToCoverage),
             });
             // clang-format on
         };
@@ -912,7 +928,10 @@ void MinimalPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
         vkCmdSetDepthCompareOp(cmd, GetMainCompareOp());
     }
 
+    vkCmdSetAlphaToCoverageEnableEXT(cmd, VK_FALSE);
     DrawSingleSidedFrustumCulled(cmd, viewProj, materialCallback, instanceCallback, stats);
+
+    vkCmdSetAlphaToCoverageEnableEXT(cmd, mEnableAlphaToCoverage ? VK_TRUE : VK_FALSE);
     DrawDoubleSidedFrustumCulled(cmd, viewProj, materialCallback, instanceCallback, stats);
 
     {
@@ -921,6 +940,7 @@ void MinimalPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
         vkCmdSetColorBlendEnableEXT(cmd, 0, 1, blendEnables);
         vkCmdSetDepthCompareOp(cmd, VK_COMPARE_OP_LESS);
     }
+    vkCmdSetAlphaToCoverageEnableEXT(cmd, VK_FALSE);
 
     // TODO: Add sorting by depth:
     DrawBlendedFrustumCulled(cmd, viewProj, materialCallback, instanceCallback, stats);

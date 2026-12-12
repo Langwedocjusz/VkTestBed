@@ -33,14 +33,16 @@ To work it requires [python3](https://www.python.org/) and [PyGithub](https://py
     * Support for compressed textures.
 
 * Base Renderer:
-	* Physically Based Rendering with Roughness-Metalness workflow.
+	* State of the Art Vertex Compression (Quantization + Octahedral Map + Rodriguez Rotation).
+    * Physically Based Rendering with Roughness-Metalness workflow.
  	* Includes IBL, where spherical harmonics (diffuse) and prefiltered maps (specular) are derived from input equirectangular map.
  	* Translucency support (works great on foliage).
   	* Basic alpha blended transparency support.	 
-	* State of the Art Vertex Compression (Quantization + Octahedral Map + Rodriguez Rotation).
    	* Frustum Culling and Z-Prepass Optimizations.
    	* HDR render target.
    	* Full support for MSAA antialiasing.
+    * Alpha to Coverage support for antialiased alpha testing.
+    * Normal Mapping Shadows (via texturespace raycast against reconstructed heightfield).
 
 * Shadows:
 	* Cascaded Shadow Mapping

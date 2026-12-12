@@ -44,6 +44,8 @@ layout(scalar, set = 0, binding = 1) uniform DynamicBlock {
     float ShadowBiasLight;
     float ShadowBiasNormal;
     int   AOEnabled;
+    int   NormalMappingShadowsEnabled;
+    int   AlphaToCoverageEnabled;
     vec2  DrawExtent; 
 } uDynamic;
 
@@ -106,18 +108,29 @@ void main()
     //Sample albedo:
     vec4 albedo = texture(sAlbedoMap, vInData.TexCoord);
 
+    float alpha = 1.0;
+
     // Handle 'mask' mode by discarding fragments
     // below the alpha cutoff:
+
     if (uMaterial.AlphaMode == ALPHA_MODE_MASK)
     {
-        if (albedo.a < uMaterial.AlphaCutoff)
-            discard;
+        if (uDynamic.AlphaToCoverageEnabled == 1)
+        {
+            // Rendered using Alpha to Covarage, method described in:
+            // https://bgolus.medium.com/anti-aliased-alpha-test-the-esoteric-alpha-to-coverage-8b177335ae4f
+            alpha = albedo.a;
+            alpha = (alpha - uMaterial.AlphaCutoff) / max(fwidth(alpha), 0.0001) + 0.5;
+        }
+        else
+        {   
+            if (albedo.a < uMaterial.AlphaCutoff)
+                discard;
+        }
     }
 
     // For 'blend' mode get fragment's opacity
     // from albedo map:
-    float alpha = 1.0;
-
     if (uMaterial.AlphaMode == ALPHA_MODE_BLEND)
     {
         alpha = albedo.a;
@@ -277,7 +290,8 @@ void main()
         }
 
         float normalShadow = 1.0;
-        #ifdef NORMAL_MAPPING_SHADOWS
+        
+        if (uDynamic.NormalMappingShadowsEnabled == 1)
         {
             // Technique invented by Boris Vorontsov: 
             // http://enbdev.com/doc_normalmappingshadows.htm
@@ -341,7 +355,6 @@ void main()
 
             normalShadow = penumbra;
         }
-        #endif
 
         litColor += (normalShadow * shadow) * lcol * dirResponse;
 

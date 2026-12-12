@@ -176,10 +176,12 @@ class MinimalPbrRenderer final : public IRenderer {
     };
 
     // Some renderer settings:
-    bool                  mEnablePrepass           = true;
-    bool                  mEnableAO                = false;
-    float                 mInternalResolutionScale = 1.0f;
-    VkSampleCountFlagBits mMultisample             = VK_SAMPLE_COUNT_1_BIT;
+    bool                  mEnablePrepass              = true;
+    bool                  mEnableAO                   = true;
+    bool                  mEnableAlphaToCoverage      = true;
+    bool                  mEnableNormalMappingShadows = true;
+    float                 mInternalResolutionScale    = 1.0f;
+    VkSampleCountFlagBits mMultisample                = VK_SAMPLE_COUNT_4_BIT;
 
     // Graphics pipelines:
     GraphicsPipeline mZPrepassOpaquePipeline;
@@ -200,12 +202,14 @@ class MinimalPbrRenderer final : public IRenderer {
         ShadowmapHandler::Matrices   ShadowMatrices;
         ShadowmapHandler::Bounds     ShadowBounds;
         ShadowmapHandler::TexelSizes ShadowTexelSizes;
-        float                        DirectionalFactor = 5.0f;
-        float                        EnvironmentFactor = 0.1f;
-        float                        EnvSaturation     = 1.3f;
-        float                        ShadowBiasLight   = 0.2f;
-        float                        ShadowBiasNormal  = 2.0f;
-        int                          AOEnabled         = 0;
+        float                        DirectionalFactor           = 5.0f;
+        float                        EnvironmentFactor           = 0.1f;
+        float                        EnvSaturation               = 1.3f;
+        float                        ShadowBiasLight             = 0.2f;
+        float                        ShadowBiasNormal            = 2.0f;
+        int                          AOEnabled                   = 0;
+        int                          NormalMappingShadowsEnabled = 0;
+        int                          AlphaToCoverageEnabled      = 0;
         glm::vec2                    DrawExtent;
     } mUBOData;
 

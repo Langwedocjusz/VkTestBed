@@ -98,6 +98,30 @@ vec3 GetSkyLight(vec3 normal, vec3 view, vec3 diffuse, vec3 f0, float roughness)
     return uDynamic.EnvironmentFactor * (diffuseIBL + specularIBL);
 }
 
+float GeometricSpecularAA(float roughness, vec3 normal)
+{
+    // Geometric Specular Antialiasing. Source:
+    // https://www.jp.square-enix.com/tech/library/pdf/ImprovedGeometricSpecularAA.pdf
+    // Increasing shading roughness by a term proportional to local variance
+    // of normal vector.
+
+    const float SIGMA2 = 0.25;
+    const float KAPPA  = 0.18;
+
+    float roughness2 = roughness*roughness;
+
+    vec3 dndu = dFdx(normal) , dndv = dFdy(normal);
+    float variance = SIGMA2 * (dot( dndu , dndu ) + dot( dndv , dndv ));
+    float kernelRoughness2 = min(2.0 * variance , KAPPA );
+    float filteredRoughness2 = clamp(roughness2 + kernelRoughness2, 0.0, 1.0);
+
+    // NOTE: In current implementation IBL uses alpha = perceptualRougness
+    // while directional light PBR uses the value squared. 
+    // For now we just do the square root here, if IBL could work with squared
+    // roughness this would be obsolete:
+    return sqrt(filteredRoughness2);
+}
+
 // TODO: Centralize this
 // Matches enum definitions from cpp:
 #define ALPHA_MODE_MASK 1
@@ -227,6 +251,9 @@ void main()
     //Calculate specular reflectance f0:
     vec3 f0 = metallic * albedo.rgb;
     vec3 diffuse = (1.0 - metallic) * albedo.rgb;
+
+    // Roughness correction for geometric specular AA:
+    roughness = GeometricSpecularAA(roughness, normal);
 
     //Calculate lighting:
     vec3 litColor = vec3(0);

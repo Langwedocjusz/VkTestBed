@@ -50,10 +50,10 @@ layout(scalar, set = 0, binding = 1) uniform DynamicBlock {
 } uDynamic;
 
 layout(scalar, set = 1, binding = 0) uniform EnvBlock {
-    int DirLightOn;
-    vec3 LightDir;
-    vec3 LightColor;
-    int HdriEnabled;
+    int   DirLightOn;
+    vec3  LightDir;
+    vec3  LightColor;
+    int   HdriEnabled;
     float MaxReflectionLod;
 } uEnv;
 

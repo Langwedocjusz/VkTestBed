@@ -96,6 +96,8 @@ class MinimalPbrRenderer final : public IRenderer {
     // Drawables correspond to mesh primitives
     // so DrawableKey is the pair (MeshKey, PrimitiveId)
     using DrawableKey = std::pair<SceneKey, size_t>;
+    // Handle to specific instance, size_t is the transform index:
+    using DrawableInstanceRef = std::pair<DrawableKey, size_t>;
 
   private:
     void RebuildOwnPipelines();
@@ -106,17 +108,17 @@ class MinimalPbrRenderer final : public IRenderer {
     void LoadMeshMaterials(const Scene &scene);
     void LoadObjects(const Scene &scene);
 
-    [[nodiscard]] VkCompareOp GetMainCompareOp() const;
-
     void ShadowPass(VkCommandBuffer cmd, DrawStats &stats);
     void Prepass(VkCommandBuffer cmd, DrawStats &stats);
     void MainPass(VkCommandBuffer cmd, DrawStats &stats);
     void OutlinePass(VkCommandBuffer cmd, SceneKey highlightedObj);
 
-    void DestroyTexture(const Texture &texture);
+    [[nodiscard]] VkCompareOp GetMainCompareOp() const;
+    void DisableBlending(VkCommandBuffer cmd);
+    void EnableBlending(VkCommandBuffer cmd);
 
     template <typename MaterialFn, typename InstanceFn>
-    void DrawAllInstancesCulled(
+    void DrawAllInstancesFrustumCulled(
         VkCommandBuffer cmd,
         Drawable       &drawable,
         glm::mat4       viewProj,
@@ -126,7 +128,7 @@ class MinimalPbrRenderer final : public IRenderer {
     );
 
     template <typename MaterialFn, typename InstanceFn>
-    void DrawSingleSidedFrustumCulled(
+    void DrawOpaque(
         VkCommandBuffer cmd,
         glm::mat4       viewProj,
         MaterialFn      materialCallback,
@@ -135,7 +137,7 @@ class MinimalPbrRenderer final : public IRenderer {
     );
 
     template <typename MaterialFn, typename InstanceFn>
-    void DrawDoubleSidedFrustumCulled(
+    void DrawMasked(
         VkCommandBuffer cmd,
         glm::mat4       viewProj,
         MaterialFn      materialCallback,
@@ -144,7 +146,7 @@ class MinimalPbrRenderer final : public IRenderer {
     );
 
     template <typename MaterialFn, typename InstanceFn>
-    void DrawBlendedFrustumCulled(
+    void DrawBlended(
         VkCommandBuffer cmd,
         glm::mat4       viewProj,
         MaterialFn      materialCallback,
@@ -245,22 +247,23 @@ class MinimalPbrRenderer final : public IRenderer {
 
     // NOTE: We currently make a simplifying assumption that:
     // 1) alpha mode opaque == single sided
-    // 2) alpha mode mask == double sided
-    // 3) alpha mode bend == single sided
+    // 2) alpha mode mask   == double sided
+    // 3) alpha mode bend   == single sided
     // In the future this will probably need to be relaxed to
     // allow all combinations of those settings.
 
-    std::vector<DrawableKey> mSingleSidedDrawableKeys;
-    std::vector<DrawableKey> mDoubleSidedDrawableKeys;
+    std::vector<DrawableKey> mOpaqueDrawableKeys;
+    std::vector<DrawableKey> mMaskedDrawableKeys;
     std::vector<DrawableKey> mBlendedDrawableKeys;
 
-    // Drawables whose outline should be drawn:
+    // Object whose outline should be drawn:
     std::optional<SceneKey> mLastHighlightedObjKey = std::nullopt;
-    // size_t in pair is transform id:
-    std::vector<std::pair<DrawableKey, size_t>> mSelectedDrawableKeys;
+    
+    // Corresponding selection of drawable instances:
+    std::vector<DrawableInstanceRef> mSelectedDrawableInstances;
 
-    // Index cache for retrieving drawables and transform ids based on object id:
-    std::map<SceneKey, std::vector<std::pair<DrawableKey, size_t>>> mObjectCache;
+    // Index cache for retrieving drawables and transform ids based on object key:
+    std::map<SceneKey, std::vector<DrawableInstanceRef>> mObjectCache;
 
     // Cached scene bounding box:
     AABB mSceneAABB;

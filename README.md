@@ -31,6 +31,7 @@ To work it requires [python3](https://www.python.org/) and [PyGithub](https://py
 	* Basic scene-graph implementation
     * Asynchronous, multithreaded asset loadng (gltf files, textures, envmaps).
     * Support for compressed textures.
+    * Support for DXGI interop for presentation on Windows.
 
 * Base Renderer:
 	* State of the Art Vertex Compression (Quantization + Octahedral Map + Rodriguez Rotation).

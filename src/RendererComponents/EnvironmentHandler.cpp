@@ -179,7 +179,7 @@ EnvironmentHandler::EnvironmentHandler(VulkanContext &ctx, VkDescriptorPool stat
             {.Binding = 0, .Data = UniformBuffers(*mEnvUBO)},
             {.Binding = 1, .Data = StorageBuffers(*mFinalReductionBuffer)},
             {.Binding = 2, .Data = CombinedSamplers(mPrefiltered->View, mSamplerMipped)},
-            {.Binding = 3, .Data = CombinedSamplers(mIntegration->View, mSamplerMipped)},
+            {.Binding = 3, .Data = CombinedSamplers(mIntegration->View, mSamplerClamped)},
         });
 
         Descriptor::Update(mCtx, mIrradianceSHPipeline.DescriptorSets.at(0), {
@@ -191,7 +191,7 @@ EnvironmentHandler::EnvironmentHandler(VulkanContext &ctx, VkDescriptorPool stat
         });
 
         Descriptor::Update(mCtx, mIrradianceReducePipeline.DescriptorSets.at(0), {
-            {.Binding = 0,  .Data = StorageBuffers(*mFirstReducionBuffer)},
+            {.Binding = 0, .Data = StorageBuffers(*mFirstReducionBuffer)},
             {.Binding = 1, .Data = StorageBuffers(*mFinalReductionBuffer)},
         });
 

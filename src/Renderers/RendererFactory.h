@@ -8,7 +8,8 @@ enum class RendererType
 {
     Hello,
     Minimal3D,
-    MinimalPBR
+    MinimalPBR,
+    // TODO: BindlessPBR,
 };
 
 class RendererFactory {

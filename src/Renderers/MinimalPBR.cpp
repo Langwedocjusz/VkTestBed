@@ -78,12 +78,6 @@ void MinimalPbrRenderer::Drawable::Draw(VkCommandBuffer cmd)
     vkCmdDrawIndexed(cmd, IndexCount, 1, 0, 0, 0);
 }
 
-void MinimalPbrRenderer::DestroyTexture(const Texture &texture)
-{
-    vkDestroyImageView(mCtx.Device, texture.View, nullptr);
-    vmaDestroyImage(mCtx.Allocator, texture.Img.Handle, texture.Img.Allocation);
-}
-
 // === Renderer Implementation: ======================================================
 
 MinimalPbrRenderer::MinimalPbrRenderer(VulkanContext &ctx, FrameInfo &info, Camera &camera)
@@ -232,6 +226,20 @@ VkCompareOp MinimalPbrRenderer::GetMainCompareOp() const
         return VK_COMPARE_OP_EQUAL;
     else
         return VK_COMPARE_OP_LESS;
+}
+
+void MinimalPbrRenderer::DisableBlending(VkCommandBuffer cmd)
+{
+    VkBool32 blendEnables[] = {VK_FALSE};
+    vkCmdSetColorBlendEnableEXT(cmd, 0, 1, blendEnables);
+    vkCmdSetDepthCompareOp(cmd, GetMainCompareOp());
+}
+
+void MinimalPbrRenderer::EnableBlending(VkCommandBuffer cmd)
+{
+    VkBool32 blendEnables[] = {VK_TRUE};
+    vkCmdSetColorBlendEnableEXT(cmd, 0, 1, blendEnables);
+    vkCmdSetDepthCompareOp(cmd, VK_COMPARE_OP_LESS);
 }
 
 void MinimalPbrRenderer::RebuildOwnPipelines()
@@ -521,8 +529,8 @@ void MinimalPbrRenderer::OnImGui()
 {
     ImGui::Begin("Renderer settings");
 
-    ImGui::Text("Num Single Sided: %zu", mSingleSidedDrawableKeys.size());
-    ImGui::Text("Num Double Sided: %zu", mDoubleSidedDrawableKeys.size());
+    ImGui::Text("Num Single Sided: %zu", mOpaqueDrawableKeys.size());
+    ImGui::Text("Num Double Sided: %zu", mMaskedDrawableKeys.size());
     ImGui::Text("Num Blended: %zu", mBlendedDrawableKeys.size());
 
     if (ImGui::Checkbox("Z Prepass", &mEnablePrepass))
@@ -566,8 +574,8 @@ void MinimalPbrRenderer::OnImGui()
     {
         ImGui::SliderFloat("Internal Res Scale", &mInternalResolutionScale, 0.25f, 2.0f);
 
-        static int        choice;
-        static std::array options{"1x", "2x", "4x", "8x"};
+        static int        choice  = 2;
+        static std::array options = {"1x", "2x", "4x", "8x"};
 
         imutils::Combo("Multisampling", choice, options);
 
@@ -642,92 +650,6 @@ void MinimalPbrRenderer::OnRender([[maybe_unused]] std::optional<SceneKey> highl
     mFrame.Stats.NumBinds     = stats.NumBinds;
 }
 
-template <typename MaterialFn, typename InstanceFn>
-void MinimalPbrRenderer::DrawAllInstancesCulled(
-    VkCommandBuffer cmd,
-    Drawable       &drawable,
-    glm::mat4       viewProj,
-    MaterialFn      materialCallback,
-    InstanceFn      instanceCallback,
-    DrawStats      &stats
-)
-{
-    using namespace std::views;
-
-    // If there are no instances to draw, bail before binding anything.
-    if (drawable.EarlyBail(viewProj))
-        return;
-
-    // Bind drawable geometry buffers:
-    drawable.BindGeometryBuffers(cmd);
-
-    // Bind drawable material descriptor set:
-    auto &material = mMaterials.at(drawable.MaterialKey);
-    materialCallback(cmd, material);
-
-    // Push per-instance data and issue draw commands:
-    for (auto [idx, instance] : enumerate(drawable.Instances))
-    {
-        // Do frustum culling:
-        if (!drawable.IsVisible(viewProj, idx))
-            continue;
-
-        // Callback for per-instance binds:
-        instanceCallback(cmd, drawable, instance);
-
-        drawable.Draw(cmd);
-
-        stats.NumDraws++;
-        stats.NumIdx += drawable.IndexCount;
-    }
-
-    stats.NumBinds += 3;
-}
-
-template <typename MaterialFn, typename InstanceFn>
-void MinimalPbrRenderer::DrawSingleSidedFrustumCulled(
-    VkCommandBuffer cmd, glm::mat4 viewProj, MaterialFn materialCallback, InstanceFn instanceCallback, DrawStats &stats
-)
-{
-    vkCmdSetCullMode(cmd, VK_CULL_MODE_BACK_BIT);
-
-    for (auto key : mSingleSidedDrawableKeys)
-    {
-        auto &drawable = mDrawables.at(key);
-
-        DrawAllInstancesCulled(cmd, drawable, viewProj, materialCallback, instanceCallback, stats);
-    }
-}
-
-template <typename MaterialFn, typename InstanceFn>
-void MinimalPbrRenderer::DrawDoubleSidedFrustumCulled(
-    VkCommandBuffer cmd, glm::mat4 viewProj, MaterialFn materialCallback, InstanceFn instanceCallback, DrawStats &stats
-)
-{
-    vkCmdSetCullMode(cmd, VK_CULL_MODE_NONE);
-
-    for (auto key : mDoubleSidedDrawableKeys)
-    {
-        auto &drawable = mDrawables.at(key);
-
-        DrawAllInstancesCulled(cmd, drawable, viewProj, materialCallback, instanceCallback, stats);
-    }
-}
-
-template <typename MaterialFn, typename InstanceFn>
-void MinimalPbrRenderer::DrawBlendedFrustumCulled(
-    VkCommandBuffer cmd, glm::mat4 viewProj, MaterialFn materialCallback, InstanceFn instanceCallback, DrawStats &stats
-)
-{
-    vkCmdSetCullMode(cmd, VK_CULL_MODE_BACK_BIT);
-
-    for (auto key : mBlendedDrawableKeys)
-    {
-        auto &drawable = mDrawables.at(key);
-        DrawAllInstancesCulled(cmd, drawable, viewProj, materialCallback, instanceCallback, stats);
-    }
-}
-
 void MinimalPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
 {
     auto drawOpaque = [&](VkCommandBuffer cmd, glm::mat4 viewProj) {
@@ -747,7 +669,7 @@ void MinimalPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
             mShadowmapHandler->PushConstantOpaque(cmd, data);
         };
 
-        DrawSingleSidedFrustumCulled(cmd, viewProj, materialCallback, instanceCallback, stats);
+        DrawOpaque(cmd, viewProj, materialCallback, instanceCallback, stats);
     };
 
     auto drawAlpha = [&](VkCommandBuffer cmd, glm::mat4 viewProj) {
@@ -767,7 +689,7 @@ void MinimalPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
             mShadowmapHandler->PushConstantAlpha(cmd, data);
         };
 
-        DrawDoubleSidedFrustumCulled(cmd, viewProj, materialCallback, instanceCallback, stats);
+        DrawMasked(cmd, viewProj, materialCallback, instanceCallback, stats);
     };
 
     mShadowmapHandler->DrawShadowmaps(cmd, drawOpaque, drawAlpha);
@@ -816,7 +738,7 @@ void MinimalPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
             // clang-format on
         };
 
-        DrawSingleSidedFrustumCulled(cmd, viewProj, materialCallback, instanceCallback, stats);
+        DrawOpaque(cmd, viewProj, materialCallback, instanceCallback, stats);
     }
 
     {
@@ -824,8 +746,6 @@ void MinimalPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
         common::ViewportScissor(cmd, GetTargetSize());
 
         mZPrepassAlphaPipeline.BindDescriptorSet(cmd, mDynamicDS->DescriptorSet(), 0);
-
-        vkCmdSetAlphaToCoverageEnableEXT(cmd, mEnableAlphaToCoverage ? VK_TRUE : VK_FALSE);
 
         auto materialCallback = [this, &stats](VkCommandBuffer cmd, Material &material) {
             mZPrepassAlphaPipeline.BindDescriptorSet(cmd, material.DescriptorSet, 1);
@@ -856,7 +776,9 @@ void MinimalPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
             // clang-format on
         };
 
-        DrawDoubleSidedFrustumCulled(cmd, viewProj, materialCallback, instanceCallback, stats);
+        vkCmdSetAlphaToCoverageEnableEXT(cmd, mEnableAlphaToCoverage ? VK_TRUE : VK_FALSE);
+
+        DrawMasked(cmd, viewProj, materialCallback, instanceCallback, stats);
     }
 
     vkCmdEndRendering(cmd);
@@ -885,6 +807,8 @@ void MinimalPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
     common::BeginRendering(cmd, renderInfo);
 
     // Draw the scene:
+    auto viewProj = mCamUBOData.CameraViewProjection;
+
     mMainPipeline.Bind(cmd);
     common::ViewportScissor(cmd, GetTargetSize());
 
@@ -896,8 +820,6 @@ void MinimalPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
 
     mMainPipeline.BindDescriptorSets(cmd, descriptorSets, 0);
     stats.NumBinds += 3;
-
-    auto viewProj = mCamUBOData.CameraViewProjection;
 
     auto materialCallback = [this, &stats](VkCommandBuffer cmd, Material &material) {
         mMainPipeline.BindDescriptorSet(cmd, material.DescriptorSet, 3);
@@ -921,29 +843,21 @@ void MinimalPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
         // clang-format on
     };
 
+    DisableBlending(cmd);
     {
-        // Disable blending, set depth op to default:
-        VkBool32 blendEnables[] = {VK_FALSE};
-        vkCmdSetColorBlendEnableEXT(cmd, 0, 1, blendEnables);
-        vkCmdSetDepthCompareOp(cmd, GetMainCompareOp());
+        vkCmdSetAlphaToCoverageEnableEXT(cmd, VK_FALSE);
+        DrawOpaque(cmd, viewProj, materialCallback, instanceCallback, stats);
+
+        vkCmdSetAlphaToCoverageEnableEXT(cmd, mEnableAlphaToCoverage ? VK_TRUE : VK_FALSE);
+        DrawMasked(cmd, viewProj, materialCallback, instanceCallback, stats);
     }
 
-    vkCmdSetAlphaToCoverageEnableEXT(cmd, VK_FALSE);
-    DrawSingleSidedFrustumCulled(cmd, viewProj, materialCallback, instanceCallback, stats);
-
-    vkCmdSetAlphaToCoverageEnableEXT(cmd, mEnableAlphaToCoverage ? VK_TRUE : VK_FALSE);
-    DrawDoubleSidedFrustumCulled(cmd, viewProj, materialCallback, instanceCallback, stats);
-
+    EnableBlending(cmd);
     {
-        // Enable blending, set depth op to less:
-        VkBool32 blendEnables[] = {VK_TRUE};
-        vkCmdSetColorBlendEnableEXT(cmd, 0, 1, blendEnables);
-        vkCmdSetDepthCompareOp(cmd, VK_COMPARE_OP_LESS);
+        // TODO: Add sorting by depth:
+        vkCmdSetAlphaToCoverageEnableEXT(cmd, VK_FALSE);
+        DrawBlended(cmd, viewProj, materialCallback, instanceCallback, stats);
     }
-    vkCmdSetAlphaToCoverageEnableEXT(cmd, VK_FALSE);
-
-    // TODO: Add sorting by depth:
-    DrawBlendedFrustumCulled(cmd, viewProj, materialCallback, instanceCallback, stats);
 
     // At this point debug visuals from the shadow map can optionally be drawn:
     // TODO: This is kind of ugly, but debug needs to have acces to the main depth
@@ -962,14 +876,14 @@ void MinimalPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedOb
     // Update selected drawables list if necessary:
     if (highlightedObj != mLastHighlightedObjKey)
     {
-        mSelectedDrawableKeys.clear();
+        mSelectedDrawableInstances.clear();
 
         for (auto &[key, list] : mObjectCache)
         {
             if (key == highlightedObj)
             {
                 for (auto value : list)
-                    mSelectedDrawableKeys.push_back(value);
+                    mSelectedDrawableInstances.push_back(value);
             }
         }
 
@@ -1008,7 +922,7 @@ void MinimalPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedOb
 
         mStencilPipeline.BindDescriptorSet(cmd, mDynamicDS->DescriptorSet(), 0);
 
-        for (auto [drawableKey, instanceId] : mSelectedDrawableKeys)
+        for (auto [drawableKey, instanceId] : mSelectedDrawableInstances)
         {
             auto &drawable = mDrawables.at(drawableKey);
 
@@ -1067,7 +981,7 @@ void MinimalPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedOb
 
         mOutlinePipeline.BindDescriptorSet(cmd, mDynamicDS->DescriptorSet(), 0);
 
-        for (auto [drawableKey, instanceId] : mSelectedDrawableKeys)
+        for (auto [drawableKey, instanceId] : mSelectedDrawableInstances)
         {
             auto &drawable = mDrawables.at(drawableKey);
 
@@ -1146,9 +1060,95 @@ void MinimalPbrRenderer::RenderObjectId(VkCommandBuffer cmd, float x, float y)
 
     DrawStats stats;
 
-    DrawSingleSidedFrustumCulled(cmd, viewProj, materialCallback, instanceCallback, stats);
-    DrawDoubleSidedFrustumCulled(cmd, viewProj, materialCallback, instanceCallback, stats);
-    DrawBlendedFrustumCulled(cmd, viewProj, materialCallback, instanceCallback, stats);
+    DrawOpaque(cmd, viewProj, materialCallback, instanceCallback, stats);
+    DrawMasked(cmd, viewProj, materialCallback, instanceCallback, stats);
+    DrawBlended(cmd, viewProj, materialCallback, instanceCallback, stats);
+}
+
+template <typename MaterialFn, typename InstanceFn>
+void MinimalPbrRenderer::DrawAllInstancesFrustumCulled(
+    VkCommandBuffer cmd,
+    Drawable       &drawable,
+    glm::mat4       viewProj,
+    MaterialFn      materialCallback,
+    InstanceFn      instanceCallback,
+    DrawStats      &stats
+)
+{
+    using namespace std::views;
+
+    // If there are no instances to draw, bail before binding anything.
+    if (drawable.EarlyBail(viewProj))
+        return;
+
+    // Bind drawable geometry buffers:
+    drawable.BindGeometryBuffers(cmd);
+
+    // Bind drawable material descriptor set:
+    auto &material = mMaterials.at(drawable.MaterialKey);
+    materialCallback(cmd, material);
+
+    // Push per-instance data and issue draw commands:
+    for (auto [idx, instance] : enumerate(drawable.Instances))
+    {
+        // Do frustum culling:
+        if (!drawable.IsVisible(viewProj, idx))
+            continue;
+
+        // Callback for per-instance binds:
+        instanceCallback(cmd, drawable, instance);
+
+        drawable.Draw(cmd);
+
+        stats.NumDraws++;
+        stats.NumIdx += drawable.IndexCount;
+    }
+
+    stats.NumBinds += 3;
+}
+
+template <typename MaterialFn, typename InstanceFn>
+void MinimalPbrRenderer::DrawOpaque(
+    VkCommandBuffer cmd, glm::mat4 viewProj, MaterialFn materialCallback, InstanceFn instanceCallback, DrawStats &stats
+)
+{
+    vkCmdSetCullMode(cmd, VK_CULL_MODE_BACK_BIT);
+
+    for (auto key : mOpaqueDrawableKeys)
+    {
+        auto &drawable = mDrawables.at(key);
+
+        DrawAllInstancesFrustumCulled(cmd, drawable, viewProj, materialCallback, instanceCallback, stats);
+    }
+}
+
+template <typename MaterialFn, typename InstanceFn>
+void MinimalPbrRenderer::DrawMasked(
+    VkCommandBuffer cmd, glm::mat4 viewProj, MaterialFn materialCallback, InstanceFn instanceCallback, DrawStats &stats
+)
+{
+    vkCmdSetCullMode(cmd, VK_CULL_MODE_NONE);
+
+    for (auto key : mMaskedDrawableKeys)
+    {
+        auto &drawable = mDrawables.at(key);
+
+        DrawAllInstancesFrustumCulled(cmd, drawable, viewProj, materialCallback, instanceCallback, stats);
+    }
+}
+
+template <typename MaterialFn, typename InstanceFn>
+void MinimalPbrRenderer::DrawBlended(
+    VkCommandBuffer cmd, glm::mat4 viewProj, MaterialFn materialCallback, InstanceFn instanceCallback, DrawStats &stats
+)
+{
+    vkCmdSetCullMode(cmd, VK_CULL_MODE_BACK_BIT);
+
+    for (auto key : mBlendedDrawableKeys)
+    {
+        auto &drawable = mDrawables.at(key);
+        DrawAllInstancesFrustumCulled(cmd, drawable, viewProj, materialCallback, instanceCallback, stats);
+    }
 }
 
 void MinimalPbrRenderer::LoadScene(const Scene &scene)
@@ -1157,10 +1157,6 @@ void MinimalPbrRenderer::LoadScene(const Scene &scene)
     {
         mDrawables.clear();
         mMaterials.clear();
-
-        for (auto &[_, texture] : mTextures)
-            DestroyTexture(texture);
-
         mTextures.clear();
 
         mMaterialDescriptorAllocator.DestroyPools();
@@ -1239,12 +1235,7 @@ void MinimalPbrRenderer::LoadImages(const Scene &scene)
     // Prune orphaned textures:
     std::erase_if(mTextures, [&](const auto &item) {
         auto &key = item.first;
-        auto &img = item.second;
-
         bool erase = scene.Images.count(key) == 0;
-
-        if (erase)
-            DestroyTexture(img);
 
         return erase;
     });
@@ -1318,8 +1309,8 @@ void MinimalPbrRenderer::LoadMeshMaterials(const Scene &scene)
 {
     using namespace std::views;
 
-    mSingleSidedDrawableKeys.clear();
-    mDoubleSidedDrawableKeys.clear();
+    mOpaqueDrawableKeys.clear();
+    mMaskedDrawableKeys.clear();
     mBlendedDrawableKeys.clear();
 
     for (const auto &[meshKey, mesh] : scene.Meshes)
@@ -1339,13 +1330,15 @@ void MinimalPbrRenderer::LoadMeshMaterials(const Scene &scene)
                     drawable.MaterialKey = matKey;
 
                 if (mat.UboData.AlphaMode == MaterialAlphaMode::Blend)
+                {
                     mBlendedDrawableKeys.push_back(drawableKey);
+                }
                 else
                 {
                     if (mat.UboData.DoubleSided)
-                        mDoubleSidedDrawableKeys.push_back(drawableKey);
+                        mMaskedDrawableKeys.push_back(drawableKey);
                     else
-                        mSingleSidedDrawableKeys.push_back(drawableKey);
+                        mOpaqueDrawableKeys.push_back(drawableKey);
                 }
             }
         }

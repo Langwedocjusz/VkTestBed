@@ -54,8 +54,6 @@ HelloRenderer::HelloRenderer(VulkanContext &ctx, FrameInfo &info, Camera &camera
 
 void HelloRenderer::RebuildPipelines()
 {
-    mPipelineDeletionQueue.flush();
-
     GraphicsPipelineBuilder(mGraphicsPipeline)
         .SetDebugName("HelloRendererPipeline")
         .SetShaderPathVertex("assets/spirv/HelloTriangleVert.spv")
@@ -126,8 +124,6 @@ void HelloRenderer::OnRender([[maybe_unused]] std::optional<SceneKey> highlighte
 void HelloRenderer::RecreateSwapchainResources()
 {
     using namespace vkenum::image_usage;
-
-    mSwapchainDeletionQueue.flush();
 
     // Create the render target:
     auto ScaleResolution = [this](uint32_t res) {

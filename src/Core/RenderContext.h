@@ -5,6 +5,7 @@
 #include "DeletionQueue.h"
 #include "Event.h"
 #include "Frame.h"
+#include "ImGuiInit.h"
 #include "RendererFactory.h"
 #include "Scene.h"
 #include "VulkanContext.h"
@@ -14,10 +15,12 @@
 
 class RenderContext {
   public:
-    RenderContext(VulkanContext &ctx, Camera &camera);
+    RenderContext(VulkanContext &ctx, ImGuiBackend &backend, Camera &camera);
 
-    /// Must be called after general imgui intiialization
-    void OnInit();
+    RenderContext(const RenderContext&) = delete;
+    RenderContext& operator=(const RenderContext&) = delete;
+    RenderContext(RenderContext &&) = delete;
+    RenderContext& operator=(RenderContext &&) = delete;
 
     void OnUpdate(float deltaTime);
     void OnImGui();
@@ -36,14 +39,12 @@ class RenderContext {
     void DrawFrame(std::optional<SceneKey> highlightedObj);
     void DrawUI(VkCommandBuffer cmd, VkImageView swapchainView);
 
-    void CreateSwapchainResources();
-    void DestroySwapchainResources();
-
   private:
     VulkanContext &mCtx;
-    FrameInfo      mFrameInfo;
+    ImGuiBackend  &mImGuiBackend;
+    Camera        &mCamera;
 
-    Camera &mCamera;
+    FrameInfo      mFrameInfo;
 
     RendererFactory            mFactory;
     std::unique_ptr<IRenderer> mRenderer;
@@ -59,5 +60,4 @@ class RenderContext {
     VulkanStatisticsCollector mStatsCollector;
 
     DeletionQueue mMainDeletionQueue;
-    DeletionQueue mSwapchainDeletionQueue;
 };

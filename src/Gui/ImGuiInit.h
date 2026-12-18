@@ -5,23 +5,32 @@
 
 struct GLFWwindow;
 
-namespace iminit
-{
-void InitImGui();
-
-void InitGlfwBackend(GLFWwindow *window);
-void InitVulkanBackend(VulkanContext &ctx, uint32_t framesInFlight);
-
-void BeginGuiFrame();
-void FinalizeGuiFrame();
-
 struct EventFeedback {
     bool IsBackgroundClicked = false;
 };
 
-EventFeedback OnEvent(Event::EventVariant event);
+class ImGuiBackend{
+public:
+    ImGuiBackend(GLFWwindow* window, VulkanContext& ctx);
+    ~ImGuiBackend();
 
-void RecordImguiToCommandBuffer(VkCommandBuffer cmd);
+    ImGuiBackend(const ImGuiBackend&) = delete;
+    ImGuiBackend& operator=(const ImGuiBackend&) = delete;
+    ImGuiBackend(ImGuiBackend&&) = delete;
+    ImGuiBackend& operator=(ImGuiBackend&&) = delete;
 
-void DestroyImGui(VulkanContext &ctx);
-} // namespace iminit
+    void BeginFrame();
+    void EndFrame();
+
+    EventFeedback OnEvent(Event::EventVariant event);
+
+    void RecordCommands(VkCommandBuffer cmd);
+private:
+    void InitVulkanBackend();
+
+private:
+    VulkanContext   &mCtx;
+    GLFWwindow*      mWindow;
+    VkDescriptorPool mDescriptorPool;
+};
+

@@ -28,6 +28,7 @@ class Application::Impl {
   private:
     SystemWindow  mWindow;
     VulkanContext mCtx;
+    ImGuiBackend  mImGuiBackend;
 
     Camera        mCamera;
     RenderContext mRender;
@@ -48,10 +49,14 @@ class Application::Impl {
     bool mResizeRequested = false;
 };
 
+// NOTE: Renderer must be initialized after imgui backend, since it may need
+// imgui descriptor pool to allocate descriptors
+// for debug images:
 Application::Impl::Impl()
     : mWindow(800, 600, "Vulkanik", static_cast<void *>(this))
     , mCtx(mWindow)
-    , mRender(mCtx, mCamera)
+    , mImGuiBackend(mWindow.Get(), mCtx)
+    , mRender(mCtx, mImGuiBackend, mCamera)
     , mSceneEditor(mScene)
     , mSceneGui(mSceneEditor, mCamera)
     , mShaderManager("assets/shaders", "assets/spirv")
@@ -60,10 +65,6 @@ Application::Impl::Impl()
         auto app = static_cast<Impl *>(usrPtr);
         app->OnEvent(event);
     });
-
-    iminit::InitImGui();
-    iminit::InitGlfwBackend(mWindow.Get());
-    mRender.OnInit();
 
     // First-time scene loading
     mRender.LoadScene(mScene);
@@ -130,21 +131,23 @@ void Application::Impl::Run()
         mSceneEditor.OnUpdate();
 
         // Collect imgui calls:
-        iminit::BeginGuiFrame();
-        mCamera.OnImGui();
-        mRender.OnImGui();
-        mSceneGui.OnImGui();
-        iminit::FinalizeGuiFrame();
+        {
+            mImGuiBackend.BeginFrame();
+            mCamera.OnImGui();
+            mRender.OnImGui();
+            mSceneGui.OnImGui();
+            mImGuiBackend.EndFrame();
+        }
 
         // Render things:
         mRender.OnRender(mSceneGui.GetSelection());
 
-        // Tracy profiler:
+        // Tracy profiler hook:
         FrameMark;
     }
 
+    // Make sure GPU is idle before destructor runs:
     vkDeviceWaitIdle(mCtx.Device);
-    iminit::DestroyImGui(mCtx);
 }
 
 void Application::Impl::OnEvent(Event::EventVariant event)
@@ -190,12 +193,12 @@ void Application::Impl::OnEvent(Event::EventVariant event)
         mRender.OnEvent(event);
     }
 
-    // If cursor not captured - use gui event handling:
+    // If cursor not captured - use imgui event handling:
     else
     {
         mSceneGui.OnEvent(event);
 
-        auto feedback = iminit::OnEvent(event);
+        auto feedback = mImGuiBackend.OnEvent(event);
 
         if (feedback.IsBackgroundClicked)
         {

@@ -87,8 +87,6 @@ Minimal3DRenderer::Minimal3DRenderer(VulkanContext &ctx, FrameInfo &info, Camera
 
 void Minimal3DRenderer::RebuildPipelines()
 {
-    mPipelineDeletionQueue.flush();
-
     GraphicsPipelineBuilder(mColoredPipeline)
         .SetDebugName("Minimal3DColoredPipeline")
         .SetShaderPathVertex("assets/spirv/Minimal3DColoredVert.spv")
@@ -213,8 +211,6 @@ void Minimal3DRenderer::OnRender([[maybe_unused]] std::optional<SceneKey> highli
 void Minimal3DRenderer::RecreateSwapchainResources()
 {
     using namespace vkenum::image_usage;
-
-    mSwapchainDeletionQueue.flush();
 
     // Create the render target:
     auto ScaleResolution = [this](uint32_t res) {

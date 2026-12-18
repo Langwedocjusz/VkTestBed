@@ -18,19 +18,15 @@
 #include <iostream>
 #include <set>
 
-// Storage for window handle:
-static GLFWwindow *sWindow = nullptr;
-// Storage for internal imgui descriptor pool:
-static VkDescriptorPool sDescriptorPool;
-
 static void ResetStyle();
 static void ScaleStyle(float);
 static bool IsAnyWindowHovered();
 
-[[maybe_unused]] static void check_vk_result(VkResult err);
-
-void iminit::InitImGui()
+ImGuiBackend::ImGuiBackend(GLFWwindow* window, VulkanContext& ctx)
+    : mCtx(ctx)
+    , mWindow(window)
 {
+    // Initialize imgui base, setup style and font:
     IMGUI_CHECKVERSION();
     ImGui::CreateContext();
     ImGuiIO &io     = ImGui::GetIO();
@@ -42,12 +38,34 @@ void iminit::InitImGui()
 
     ImGui::StyleColorsDark();
     ResetStyle();
+
+    // Intialize glfw backend (io):
+    ImGui_ImplGlfw_InitForVulkan(window, false);
+
+    // Initialize vulkan backend (rendering):
+    InitVulkanBackend();
 }
 
-void iminit::InitGlfwBackend(GLFWwindow *window)
+ImGuiBackend::~ImGuiBackend()
 {
-    ImGui_ImplGlfw_InitForVulkan(window, false);
-    sWindow = window;
+    ImGui_ImplVulkan_Shutdown();
+    vkDestroyDescriptorPool(mCtx.Device, mDescriptorPool, nullptr);
+
+    ImGui_ImplGlfw_Shutdown();
+    ImGui::DestroyContext();
+}
+
+void ImGuiBackend::BeginFrame()
+{
+    ImGui_ImplVulkan_NewFrame();
+    ImGui_ImplGlfw_NewFrame();
+    ImGui::NewFrame();
+    ImGuizmo::BeginFrame();
+}
+
+void ImGuiBackend::EndFrame()
+{
+    ImGui::Render();
 }
 
 static auto ImGuiFunctionLoader(const char *function_name, void *ctx)
@@ -78,7 +96,18 @@ static auto ImGuiFunctionLoader(const char *function_name, void *ctx)
     }
 }
 
-void iminit::InitVulkanBackend(VulkanContext &ctx, uint32_t framesInFlight)
+[[maybe_unused]] static void check_vk_result(VkResult err)
+{
+    if (err == VK_SUCCESS)
+        return;
+
+    std::cerr << "Vulkan Error: Vkresult = " << err << '\n';
+
+    if (err < 0)
+        abort();
+}
+
+void ImGuiBackend::InitVulkanBackend()
 {
     // Create descriptor pool for imgui renderer:
     std::array<VkDescriptorPoolSize, 1> poolSizes{
@@ -92,23 +121,22 @@ void iminit::InitVulkanBackend(VulkanContext &ctx, uint32_t framesInFlight)
     pool_info.poolSizeCount              = static_cast<uint32_t>(poolSizes.size());
     pool_info.pPoolSizes                 = poolSizes.data();
 
-    auto res = vkCreateDescriptorPool(ctx.Device, &pool_info, nullptr, &sDescriptorPool);
+    auto res = vkCreateDescriptorPool(mCtx.Device, &pool_info, nullptr, &mDescriptorPool);
 
     vassert(res == VK_SUCCESS, "Failed to create Imgui Descriptor Pool!");
 
     // Init ImGui vulkan backend:
-    ImGui_ImplVulkan_LoadFunctions(VK_VERSION_1_3, ImGuiFunctionLoader, &ctx);
+    ImGui_ImplVulkan_LoadFunctions(VK_VERSION_1_3, ImGuiFunctionLoader, &mCtx);
 
     ImGui_ImplVulkan_InitInfo init_info = {};
+    init_info.Instance       = mCtx.Instance;
+    init_info.PhysicalDevice = mCtx.PhysicalDevice;
+    init_info.Device         = mCtx.Device;
 
-    init_info.Instance       = ctx.Instance;
-    init_info.PhysicalDevice = ctx.PhysicalDevice;
-    init_info.Device         = ctx.Device;
-
-    init_info.Queue          = ctx.Queues.Graphics.Handle;
-    init_info.DescriptorPool = sDescriptorPool;
-    init_info.MinImageCount  = framesInFlight;
-    init_info.ImageCount     = framesInFlight;
+    init_info.Queue          = mCtx.Queues.Graphics.Handle;
+    init_info.DescriptorPool = mDescriptorPool;
+    init_info.MinImageCount  = FrameInfo::MaxInFlight;
+    init_info.ImageCount     = FrameInfo::MaxInFlight;
 
     init_info.UseDynamicRendering = true;
     init_info.CheckVkResultFn     = check_vk_result;
@@ -118,7 +146,7 @@ void iminit::InitVulkanBackend(VulkanContext &ctx, uint32_t framesInFlight)
     init_info.PipelineRenderingCreateInfo                         = {};
     init_info.PipelineRenderingCreateInfo.sType                   = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO;
     init_info.PipelineRenderingCreateInfo.colorAttachmentCount    = 1;
-    init_info.PipelineRenderingCreateInfo.pColorAttachmentFormats = &ctx.ActiveSwapchain->Format;
+    init_info.PipelineRenderingCreateInfo.pColorAttachmentFormats = &mCtx.ActiveSwapchain->Format;
 
     // init_info.PipelineRenderingCreateInfo.depthAttachmentFormat =
     //     vkutils::FindDepthFormat(ctx);
@@ -126,29 +154,9 @@ void iminit::InitVulkanBackend(VulkanContext &ctx, uint32_t framesInFlight)
     ImGui_ImplVulkan_Init(&init_info);
 }
 
-void iminit::DestroyImGui(VulkanContext &ctx)
-{
-    ImGui_ImplVulkan_Shutdown();
-    vkDestroyDescriptorPool(ctx.Device, sDescriptorPool, nullptr);
 
-    ImGui_ImplGlfw_Shutdown();
-    ImGui::DestroyContext();
-}
 
-void iminit::BeginGuiFrame()
-{
-    ImGui_ImplVulkan_NewFrame();
-    ImGui_ImplGlfw_NewFrame();
-    ImGui::NewFrame();
-    ImGuizmo::BeginFrame();
-}
-
-void iminit::FinalizeGuiFrame()
-{
-    ImGui::Render();
-}
-
-void iminit::RecordImguiToCommandBuffer(VkCommandBuffer cmd)
+void ImGuiBackend::RecordCommands(VkCommandBuffer cmd)
 {
     ImDrawData *draw_data = ImGui::GetDrawData();
 
@@ -156,7 +164,7 @@ void iminit::RecordImguiToCommandBuffer(VkCommandBuffer cmd)
         ImGui_ImplVulkan_RenderDrawData(draw_data, cmd);
 }
 
-iminit::EventFeedback iminit::OnEvent(Event::EventVariant event)
+EventFeedback ImGuiBackend::OnEvent(Event::EventVariant event)
 {
     using namespace Event;
 
@@ -216,13 +224,13 @@ iminit::EventFeedback iminit::OnEvent(Event::EventVariant event)
     // clang-format off
     std::visit(overloaded{
         []([[maybe_unused]] Event::FramebufferResize arg) {},
-        [](Focus arg)       {ImGui_ImplGlfw_WindowFocusCallback(sWindow, arg.Focused);},
-        [](CursorEnter arg) {ImGui_ImplGlfw_CursorEnterCallback(sWindow, arg.Entered);},
-        [](CursorPos arg)   {ImGui_ImplGlfw_CursorPosCallback(sWindow, arg.XPos, arg.YPos);},
-        [](MouseButton arg) {ImGui_ImplGlfw_MouseButtonCallback(sWindow, arg.Button, arg.Action, arg.Mods);},
-        [](Scroll arg)      {ImGui_ImplGlfw_ScrollCallback(sWindow, arg.XOffset, arg.YOffset);},
-        [](Key arg)         {ImGui_ImplGlfw_KeyCallback(sWindow, arg.Keycode, arg.Scancode, arg.Action,arg.Mods);},
-        [](Char arg)        {ImGui_ImplGlfw_CharCallback(sWindow, arg.Codepoint); }
+        [this](Focus arg)       {ImGui_ImplGlfw_WindowFocusCallback(mWindow, arg.Focused);},
+        [this](CursorEnter arg) {ImGui_ImplGlfw_CursorEnterCallback(mWindow, arg.Entered);},
+        [this](CursorPos arg)   {ImGui_ImplGlfw_CursorPosCallback(mWindow, arg.XPos, arg.YPos);},
+        [this](MouseButton arg) {ImGui_ImplGlfw_MouseButtonCallback(mWindow, arg.Button, arg.Action, arg.Mods);},
+        [this](Scroll arg)      {ImGui_ImplGlfw_ScrollCallback(mWindow, arg.XOffset, arg.YOffset);},
+        [this](Key arg)         {ImGui_ImplGlfw_KeyCallback(mWindow, arg.Keycode, arg.Scancode, arg.Action,arg.Mods);},
+        [this](Char arg)        {ImGui_ImplGlfw_CharCallback(mWindow, arg.Codepoint); }
     }, event);
     // clang-format on
 
@@ -326,13 +334,3 @@ static void ResetStyle()
     // clang-format on
 }
 
-[[maybe_unused]] static void check_vk_result(VkResult err)
-{
-    if (err == VK_SUCCESS)
-        return;
-
-    std::cerr << "Vulkan Error: Vkresult = " << err << '\n';
-
-    if (err < 0)
-        abort();
-}

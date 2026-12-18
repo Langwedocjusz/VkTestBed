@@ -21,13 +21,13 @@
 #include <memory>
 #include <optional>
 
-RenderContext::RenderContext(VulkanContext &ctx, Camera &camera)
+RenderContext::RenderContext(VulkanContext &ctx, ImGuiBackend &backend, Camera &camera)
     : mCtx(ctx)
+    , mImGuiBackend(backend)
     , mCamera(camera)
     , mFactory(ctx, mFrameInfo, mCamera)
     , mStatsCollector(ctx)
     , mMainDeletionQueue(ctx)
-    , mSwapchainDeletionQueue(ctx)
 {
     // Create per frame command pools/buffers and sync-objects:
     for (auto &data : mFrameInfo.FrameData)
@@ -97,18 +97,10 @@ RenderContext::RenderContext(VulkanContext &ctx, Camera &camera)
         });
         // clang-format on
     }
-}
 
-void RenderContext::OnInit()
-{
-    iminit::InitVulkanBackend(mCtx, mFrameInfo.MaxInFlight);
-
-    // Renderer initialized after imgui backend, since it may need
-    // imgui descriptor pool to allocate descriptors
-    // for debug images.
+    // Create the renderer and its swapchain resources:
     mRenderer = mFactory.MakeRenderer(RendererType::MinimalPBR);
-
-    CreateSwapchainResources();
+    mRenderer->RecreateSwapchainResources();
 }
 
 void RenderContext::OnUpdate(float deltaTime)
@@ -344,30 +336,17 @@ void RenderContext::DrawUI(VkCommandBuffer cmd, VkImageView swapchainView)
     common::BeginRendering(cmd, info);
     {
         common::ViewportScissor(cmd, mCtx.ActiveSwapchain->Extent);
-
-        iminit::RecordImguiToCommandBuffer(cmd);
+        mImGuiBackend.RecordCommands(cmd);
     }
     vkCmdEndRendering(cmd);
-}
-
-void RenderContext::CreateSwapchainResources()
-{
-    mRenderer->RecreateSwapchainResources();
-}
-
-void RenderContext::DestroySwapchainResources()
-{
-    mRenderer->DestroySwapchainResources();
-    mSwapchainDeletionQueue.flush();
 }
 
 void RenderContext::ResizeSwapchain()
 {
     vkDeviceWaitIdle(mCtx.Device);
 
-    DestroySwapchainResources();
     mCtx.ActiveSwapchain->Recreate();
-    CreateSwapchainResources();
+    mRenderer->RecreateSwapchainResources();
 
     mCtx.ActiveSwapchain->Ok = true;
 }

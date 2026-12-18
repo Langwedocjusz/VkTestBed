@@ -91,8 +91,7 @@ MinimalPbrRenderer::MinimalPbrRenderer(VulkanContext &ctx, FrameInfo &info, Came
     , mCamDynamicUBO(ctx, info, sizeof(mCamUBOData))
     , mDynamicUBO(ctx, info, sizeof(mUBOData))
     , mMaterialDescriptorAllocator(ctx)
-    , mSceneDeletionQueue(ctx)
-    , mMaterialDeletionQueue(ctx)
+    , mSwapchainDeletionQueue(ctx)
 {
     // Create the material texture sampler:
     // clang-format off
@@ -370,8 +369,6 @@ void MinimalPbrRenderer::RebuildOwnPipelines()
 
 void MinimalPbrRenderer::RebuildPipelines()
 {
-    mPipelineDeletionQueue.flush();
-
     RebuildOwnPipelines();
 
     // Rebuild component pipelines as well:

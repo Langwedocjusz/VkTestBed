@@ -158,7 +158,7 @@ bool operator==(const Path &lhs, const Path &rhs)
     return lhs.mImpl->Path == rhs.mImpl->Path;
 }
 
-// === Implementation of the Directory Iterator: =======================================
+// === Directory Iterator: =========================================================
 // TODO: Implementations of recursive and non-recursive variants are blatant copies.
 // Maybe common logic can be factored out in a non-horrible way?
 
@@ -217,8 +217,7 @@ bool DirectoryIterator::operator!=(const DirectoryIterator &other) const
     return mImpl != other.mImpl;
 }
 
-// === Implementation of the Recursive Directory Iterator:
-// =======================================
+// === Recursive Directory Iterator: ===========================================
 
 struct RecursiveDirectoryIterator::Impl {
     std::filesystem::recursive_directory_iterator Iter;

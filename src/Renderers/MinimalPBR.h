@@ -274,7 +274,6 @@ class MinimalPbrRenderer final : public IRenderer {
     std::optional<AOHandler>          mAOHandler;
     std::optional<PostProcessor>      mPostProcessor;
 
-    // Deletion queues:
-    DeletionQueue mSceneDeletionQueue;
-    DeletionQueue mMaterialDeletionQueue;
+    // Additional deletion queues:
+    DeletionQueue mSwapchainDeletionQueue;
 };

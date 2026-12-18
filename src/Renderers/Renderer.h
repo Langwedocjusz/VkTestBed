@@ -15,8 +15,6 @@ class IRenderer {
         , mFrame(info)
         , mCamera(camera)
         , mMainDeletionQueue(ctx)
-        , mSwapchainDeletionQueue(ctx)
-        , mPipelineDeletionQueue(ctx)
     {
     }
 
@@ -37,13 +35,6 @@ class IRenderer {
     static constexpr VkFormat PickingDepthFormat  = VK_FORMAT_D32_SFLOAT;
 
   public:
-    // TODO: Is this even needed?
-    // It doesn't call subcomponent's flushing functions.
-    void DestroySwapchainResources()
-    {
-        mSwapchainDeletionQueue.flush();
-    }
-
     [[nodiscard]] VkExtent2D GetTargetSize()
     {
         auto &target = GetTargetImage();
@@ -60,6 +51,4 @@ class IRenderer {
     Camera        &mCamera;
 
     DeletionQueue mMainDeletionQueue;
-    DeletionQueue mSwapchainDeletionQueue;
-    DeletionQueue mPipelineDeletionQueue;
 };

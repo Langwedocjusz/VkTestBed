@@ -23,6 +23,7 @@ class ShaderManager {
   private:
     std::optional<Path> GetDstPath(Path &src);
 
+  private:
     Path mSourceDir;
     Path mBytecodeDir;
 

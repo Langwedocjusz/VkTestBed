@@ -14,8 +14,8 @@
 #include <ranges>
 #include <string>
 
-HelloRenderer::HelloRenderer(VulkanContext &ctx, FrameInfo &info, Camera &camera)
-    : IRenderer(ctx, info, camera)
+HelloRenderer::HelloRenderer(VulkanContext &ctx, ShaderManager &manager, FrameInfo &info, Camera &camera)
+    : IRenderer(ctx, manager, info, camera)
     , mGraphicsPipeline(ctx)
     , mDynamicUBO(ctx, info, sizeof(mUBOData))
     , mSceneDeletionQueue(ctx)
@@ -54,17 +54,22 @@ HelloRenderer::HelloRenderer(VulkanContext &ctx, FrameInfo &info, Camera &camera
 
 void HelloRenderer::RebuildPipelines()
 {
-    GraphicsPipelineBuilder(mGraphicsPipeline)
-        .SetDebugName("HelloRendererPipeline")
-        .SetShaderPathVertex("assets/spirv/HelloTriangleVert.spv")
-        .SetShaderPathFragment("assets/spirv/HelloTriangleFrag.spv")
-        .SetVertexInput(mGeometryLayout.VertexLayout, 0, VK_VERTEX_INPUT_RATE_VERTEX)
-        .SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
-        .SetPolygonMode(VK_POLYGON_MODE_FILL)
-        .SetCullMode(VK_CULL_MODE_BACK_BIT, VK_FRONT_FACE_COUNTER_CLOCKWISE)
-        .SetColorFormat(mRenderTargetFormat)
-        .OverrideDescriptor(0, mDynamicDS->DescriptorSetLayout())
-        .Build(mCtx);
+    // clang-format off
+    auto vertexInput = VertexInputInfo{
+        .Layout    = mGeometryLayout.VertexLayout,
+        .Binding   = 0,
+        .InputRate = VK_VERTEX_INPUT_RATE_VERTEX
+    };
+
+    mGraphicsPipeline.Rebuild(mShaderManager, {
+        .DebugName           = "HelloRendererPipeline",
+        .VertexSource        = ShaderSource{"HelloTriangle.vert"},
+        .FragmentSource      = ShaderSource{"HelloTriangle.frag"},
+        .VertexInput         = vertexInput,
+        .ColorFormat         = mRenderTargetFormat,
+        .DescriptorOverrides = {{0, mDynamicDS->DescriptorSetLayout()}},
+    });
+    // clang-format on
 }
 
 void HelloRenderer::OnUpdate([[maybe_unused]] float deltaTime)

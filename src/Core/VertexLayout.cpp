@@ -62,10 +62,10 @@ uint32_t Vertex::GetSize(const Vertex::Layout &vLayout)
     {
         switch (*layout)
         {
-        case Vertex::PullLayout::Naive:
-            return sizeof(PullNaive);
-        case Vertex::PullLayout::Compressed:
-            return sizeof(PullCompressed);
+            case Vertex::PullLayout::Naive:
+                return sizeof(PullNaive);
+            case Vertex::PullLayout::Compressed:
+                return sizeof(PullCompressed);
         }
     }
 

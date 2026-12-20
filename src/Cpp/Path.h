@@ -48,7 +48,7 @@ class Path {
     // microseconds since epoch start:
     [[nodiscard]] int64_t LastWriteTime() const;
 
-    void CreateDirectory() const;
+    void CreateDirectories() const;
 
     // Returns entire path converted to utf8 encoded string:
     [[nodiscard]] std::u8string U8String() const;

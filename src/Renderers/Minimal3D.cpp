@@ -10,8 +10,8 @@
 
 #include <ranges>
 
-Minimal3DRenderer::Minimal3DRenderer(VulkanContext &ctx, FrameInfo &info, Camera &camera)
-    : IRenderer(ctx, info, camera)
+Minimal3DRenderer::Minimal3DRenderer(VulkanContext &ctx, ShaderManager &manager, FrameInfo &info, Camera &camera)
+    : IRenderer(ctx, manager, info, camera)
     , mColoredPipeline(ctx)
     , mTexturedPipeline(ctx)
     , mTextureDescriptorAllocator(ctx)
@@ -87,34 +87,44 @@ Minimal3DRenderer::Minimal3DRenderer(VulkanContext &ctx, FrameInfo &info, Camera
 
 void Minimal3DRenderer::RebuildPipelines()
 {
-    GraphicsPipelineBuilder(mColoredPipeline)
-        .SetDebugName("Minimal3DColoredPipeline")
-        .SetShaderPathVertex("assets/spirv/Minimal3DColoredVert.spv")
-        .SetShaderPathFragment("assets/spirv/Minimal3DColoredFrag.spv")
-        .SetVertexInput(mColoredLayout.VertexLayout, 0, VK_VERTEX_INPUT_RATE_VERTEX)
-        .SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
-        .SetPolygonMode(VK_POLYGON_MODE_FILL)
-        .SetCullMode(VK_CULL_MODE_BACK_BIT, VK_FRONT_FACE_COUNTER_CLOCKWISE)
-        .SetColorFormat(mRenderTargetFormat)
-        .OverrideDescriptor(0, mDynamicDS->DescriptorSetLayout())
-        .EnableDepthTest()
-        .SetDepthFormat(mDepthFormat)
-        .Build(mCtx);
+    // clang-format off
+    auto coloredInput = VertexInputInfo{
+        .Layout    = mColoredLayout.VertexLayout,
+        .Binding   = 0,
+        .InputRate = VK_VERTEX_INPUT_RATE_VERTEX,
+    };
 
-    GraphicsPipelineBuilder(mTexturedPipeline)
-        .SetDebugName("Minimal3DTexturedPipeline")
-        .SetShaderPathVertex("assets/spirv/Minimal3DTexturedVert.spv")
-        .SetShaderPathFragment("assets/spirv/Minimal3DTexturedFrag.spv")
-        .SetVertexInput(mTexturedLayout.VertexLayout, 0, VK_VERTEX_INPUT_RATE_VERTEX)
-        .SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
-        .SetPolygonMode(VK_POLYGON_MODE_FILL)
-        .SetCullMode(VK_CULL_MODE_BACK_BIT, VK_FRONT_FACE_COUNTER_CLOCKWISE)
-        .SetColorFormat(mRenderTargetFormat)
-        .OverrideDescriptor(0, mDynamicDS->DescriptorSetLayout())
-        .OverrideDescriptor(1, mTextureDescriptorSetLayout)
-        .EnableDepthTest()
-        .SetDepthFormat(mDepthFormat)
-        .Build(mCtx);
+    mColoredPipeline.Rebuild(mShaderManager, {
+        .DebugName           = "Minimal3DColoredPipeline",
+        .VertexSource        = ShaderSource{"Minimal3DColored.vert"},
+        .FragmentSource      = ShaderSource{"Minimal3DColored.frag"},
+        .VertexInput         = coloredInput,
+        .ColorFormat         = mRenderTargetFormat,
+        .DepthFormat         = mDepthFormat,
+        .DepthTest           = true,
+        .DescriptorOverrides = {{0, mDynamicDS->DescriptorSetLayout()}},
+    });
+
+    auto texturedInput = VertexInputInfo{
+        .Layout    = mTexturedLayout.VertexLayout,
+        .Binding   = 0,
+        .InputRate = VK_VERTEX_INPUT_RATE_VERTEX,
+    };
+
+    mTexturedPipeline.Rebuild(mShaderManager, {
+        .DebugName           = "Minimal3DTexturedPipeline",
+        .VertexSource        = ShaderSource{"Minimal3DTextured.vert"},
+        .FragmentSource      = ShaderSource{"Minimal3DTextured.frag"},
+        .VertexInput         = texturedInput,
+        .ColorFormat         = mRenderTargetFormat,
+        .DepthFormat         = mDepthFormat,
+        .DepthTest           = true,
+        .DescriptorOverrides = {
+            {0, mDynamicDS->DescriptorSetLayout()},
+            {1, mTextureDescriptorSetLayout},
+        },
+    });
+    // clang-format on
 }
 
 void Minimal3DRenderer::OnUpdate([[maybe_unused]] float deltaTime)

@@ -10,7 +10,7 @@
 
 class HelloRenderer final : public IRenderer {
   public:
-    HelloRenderer(VulkanContext &ctx, FrameInfo &info, Camera &camera);
+    HelloRenderer(VulkanContext &ctx, ShaderManager &manager, FrameInfo &info, Camera &camera);
 
     void OnUpdate([[maybe_unused]] float deltaTime) override;
     void OnImGui() override;

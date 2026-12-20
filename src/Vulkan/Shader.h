@@ -22,6 +22,7 @@ struct ReflectionInfo {
 struct ShaderStageInfo {
     VkPipelineShaderStageCreateInfo PipelineCreation;
     ReflectionInfo                  Reflection;
+    int32_t                         Generation = 0;
 };
 
 namespace Shader

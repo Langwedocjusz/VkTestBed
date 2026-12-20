@@ -22,7 +22,7 @@ static void ResetStyle();
 static void ScaleStyle(float);
 static bool IsAnyWindowHovered();
 
-ImGuiBackend::ImGuiBackend(GLFWwindow* window, VulkanContext& ctx)
+ImGuiBackend::ImGuiBackend(GLFWwindow *window, VulkanContext &ctx)
     : mCtx(ctx)
     , mWindow(window)
 {
@@ -129,9 +129,9 @@ void ImGuiBackend::InitVulkanBackend()
     ImGui_ImplVulkan_LoadFunctions(VK_VERSION_1_3, ImGuiFunctionLoader, &mCtx);
 
     ImGui_ImplVulkan_InitInfo init_info = {};
-    init_info.Instance       = mCtx.Instance;
-    init_info.PhysicalDevice = mCtx.PhysicalDevice;
-    init_info.Device         = mCtx.Device;
+    init_info.Instance                  = mCtx.Instance;
+    init_info.PhysicalDevice            = mCtx.PhysicalDevice;
+    init_info.Device                    = mCtx.Device;
 
     init_info.Queue          = mCtx.Queues.Graphics.Handle;
     init_info.DescriptorPool = mDescriptorPool;
@@ -153,8 +153,6 @@ void ImGuiBackend::InitVulkanBackend()
 
     ImGui_ImplVulkan_Init(&init_info);
 }
-
-
 
 void ImGuiBackend::RecordCommands(VkCommandBuffer cmd)
 {
@@ -333,4 +331,3 @@ static void ResetStyle()
     colors[ImGuiCol_ModalWindowDimBg]          = ImVec4(0.80f, 0.80f, 0.80f, 0.35f);
     // clang-format on
 }
-

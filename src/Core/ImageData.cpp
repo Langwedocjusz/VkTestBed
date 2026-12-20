@@ -14,7 +14,7 @@
 #include "tinyexr.h"
 
 #include <cstddef>
-#include <cstring> 
+#include <cstring>
 #include <iostream>
 #include <utility>
 
@@ -39,27 +39,27 @@ void ImageData::Deallocate()
 {
     switch (mType)
     {
-    case Type::None: {
-        break;
-    }
-    case Type::Pixel: {
-        auto ptr = static_cast<Pixel *>(Data);
-        delete ptr;
-        break;
-    }
-    case Type::Ktx: {
-        auto ptr = static_cast<uint8_t *>(Data);
-        delete[] ptr;
-        break;
-    }
-    case Type::Stb: {
-        stbi_image_free(Data);
-        break;
-    }
-    case Type::Exr: {
-        free(Data);
-        break;
-    }
+        case Type::None: {
+            break;
+        }
+        case Type::Pixel: {
+            auto ptr = static_cast<Pixel *>(Data);
+            delete ptr;
+            break;
+        }
+        case Type::Ktx: {
+            auto ptr = static_cast<uint8_t *>(Data);
+            delete[] ptr;
+            break;
+        }
+        case Type::Stb: {
+            stbi_image_free(Data);
+            break;
+        }
+        case Type::Exr: {
+            free(Data);
+            break;
+        }
     }
 }
 
@@ -108,16 +108,16 @@ static VkDeviceSize BytesPerPixel(VkFormat format)
     // TODO: handle all formats
     switch (format)
     {
-    case VK_FORMAT_R8G8B8A8_SRGB:
-    case VK_FORMAT_R8G8B8A8_UNORM:
-        return 4;
-    case VK_FORMAT_BC7_SRGB_BLOCK:
-    case VK_FORMAT_BC7_UNORM_BLOCK:
-        return 1;
-    case VK_FORMAT_R32G32B32A32_SFLOAT:
-        return 16;
-    default:
-        vpanic("Unsupported or invalid format!");
+        case VK_FORMAT_R8G8B8A8_SRGB:
+        case VK_FORMAT_R8G8B8A8_UNORM:
+            return 4;
+        case VK_FORMAT_BC7_SRGB_BLOCK:
+        case VK_FORMAT_BC7_UNORM_BLOCK:
+            return 1;
+        case VK_FORMAT_R32G32B32A32_SFLOAT:
+            return 16;
+        default:
+            vpanic("Unsupported or invalid format!");
     }
 
     std::unreachable();

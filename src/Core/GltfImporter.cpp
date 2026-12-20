@@ -235,21 +235,22 @@ void GltfAsset::PreprocessMaterials(
         // Load alpha information:
         switch (material.alpha_mode)
         {
-        case cgltf_alpha_mode_opaque: {
-            mat.AlphaMode = MaterialAlphaMode::Opaque;
-            break;
-        }
-        case cgltf_alpha_mode_mask: {
-            mat.AlphaMode   = MaterialAlphaMode::Mask;
-            mat.AlphaCutoff = material.alpha_cutoff;
-            break;
-        }
-        case cgltf_alpha_mode_blend: {
-            mat.AlphaMode = MaterialAlphaMode::Blend;
-            break;
-        }
-        default:
-            break;
+            case cgltf_alpha_mode_opaque: {
+                mat.AlphaMode = MaterialAlphaMode::Opaque;
+                break;
+            }
+            case cgltf_alpha_mode_mask: {
+                mat.AlphaMode   = MaterialAlphaMode::Mask;
+                mat.AlphaCutoff = material.alpha_cutoff;
+                break;
+            }
+            case cgltf_alpha_mode_blend: {
+                mat.AlphaMode = MaterialAlphaMode::Blend;
+                break;
+            }
+            default: {
+                break;
+            }
         }
 
         // Load info about double-sidedness:

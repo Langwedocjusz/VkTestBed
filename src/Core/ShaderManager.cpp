@@ -7,19 +7,13 @@
 #include <efsw/efsw.hpp>
 
 #include <algorithm>
-#include <cstdlib>
 #include <functional>
-#include <ranges>
 #include <regex>
-#include <set>
 #include <vector>
 
 class UpdateListener : public efsw::FileWatchListener {
   public:
-    UpdateListener([[maybe_unused]] std::function<void()> callback)
-        : mCallback(std::move(callback))
-    {
-    }
+    UpdateListener([[maybe_unused]] std::function<void()> callback);
 
     void handleFileAction(
         efsw::WatchID      watchid,
@@ -27,82 +21,162 @@ class UpdateListener : public efsw::FileWatchListener {
         const std::string &filename,
         efsw::Action       action,
         std::string        oldFilename
-    ) override
-    {
-        (void)watchid;
-        (void)dir;
-        (void)filename;
-        (void)action;
-        (void)oldFilename;
-
-        switch (action)
-        {
-        case efsw::Actions::Modified:
-            mCallback();
-            break;
-        default:
-            break;
-        }
-    }
+    ) override;
 
   private:
     std::function<void()> mCallback;
 };
 
-ShaderManager::ShaderManager(const std::string &srcDir, const std::string &byteDir)
+ShaderManager::ShaderManager(VulkanContext &ctx, const std::string &sourceDir, const std::string &bytecodeDir)
+    : mCtx(ctx)
 {
-    mSourceDir   = Path::Current() / Path(srcDir);
-    mBytecodeDir = Path::Current() / Path(byteDir);
-
-    // Create bytecode dir if it doesn't already exist:
-    mBytecodeDir.CreateDirectory();
-
-    for (auto subdir : RecursiveDirectoryRange(mSourceDir))
-    {
-        if (!subdir.IsDirectory())
-            continue;
-
-        auto relative = subdir.Relative(mSourceDir);
-
-        auto rebased = mBytecodeDir / relative;
-        rebased.CreateDirectory();
-    }
-
-    CompileToBytecode();
+    mSourceDir   = Path::Current() / Path(sourceDir);
+    mBytecodeDir = Path::Current() / Path(bytecodeDir);
 
     // Setup directory watcher:
     mFileWatcher    = std::make_unique<efsw::FileWatcher>();
-    mUpdateListener = std::make_unique<UpdateListener>([this]() { mCompilationScheduled = true; });
+    mUpdateListener = std::make_unique<UpdateListener>([this]() { this->CheckForUpdates(); });
 
-    mFileWatcher->addWatch(srcDir, mUpdateListener.get(), true);
+    mFileWatcher->addWatch(sourceDir, mUpdateListener.get(), true);
     mFileWatcher->watch();
 }
 
+// Defined here for pimpl:
 ShaderManager::~ShaderManager() = default;
+
+ShaderStageInfo ShaderManager::Get(const ShaderSource &source, VkShaderStageFlagBits stage)
+{
+    if (!mSourceInfos.contains(source))
+    {
+        mSourceInfos.try_emplace(
+            source,
+            BytecodeInfo{
+                .Filepath   = GetDstPath(mSourceDir / source.Path),
+                .Generation = 0,
+                .Dirty      = false,
+            }
+        );
+    }
+
+    auto &byteInfo = mSourceInfos.at(source);
+    auto &dstPath  = byteInfo.Filepath;
+
+    if (!dstPath.Exists())
+    {
+        dstPath.Parent().CreateDirectories();
+        CallCompiler(mSourceDir / source.Path, dstPath);
+    }
+
+    auto ret       = Shader::GetStageInfo(mCtx, dstPath.String(), stage);
+    ret.Generation = byteInfo.Generation;
+
+    return ret;
+}
 
 bool ShaderManager::CompilationScheduled()
 {
     return mCompilationScheduled;
 }
 
-std::optional<Path> ShaderManager::GetDstPath(Path &src)
+void ShaderManager::CheckForUpdates()
+{
+    for (auto &[source, byteCodeInfo] : mSourceInfos)
+    {
+        auto srcTime = GetSourceTime(source.Path);
+        auto dstTime = byteCodeInfo.Filepath.LastWriteTime();
+
+        if (srcTime > dstTime)
+        {
+            byteCodeInfo.Dirty    = true;
+            mCompilationScheduled = true;
+        }
+    }
+}
+
+static std::vector<Path> GetImmediateIncludePaths(Path &path);
+
+int64_t ShaderManager::GetSourceTime(const std::string &pathStr)
+{
+    auto path = mSourceDir / pathStr;
+
+    int64_t time = path.LastWriteTime();
+
+    std::vector<Path> processed{};
+    std::vector<Path> queued{};
+
+    queued.push_back(std::move(path));
+
+    while (!queued.empty())
+    {
+        auto current = std::move(queued.back());
+        queued.pop_back();
+
+        time          = std::max(time, current.LastWriteTime());
+        auto includes = GetImmediateIncludePaths(current);
+
+        processed.push_back(std::move(current));
+
+        for (auto &include : includes)
+        {
+            if (std::ranges::contains(processed, include))
+            {
+                continue;
+            }
+
+            queued.push_back(std::move(include));
+        }
+    }
+
+    return time;
+}
+
+void ShaderManager::CompileBytecode()
+{
+    mCompilationScheduled = false;
+
+    for (auto &[source, byteCodeInfo] : mSourceInfos)
+    {
+        if (!byteCodeInfo.Dirty)
+        {
+            continue;
+        }
+
+        CallCompiler(mSourceDir / source.Path, byteCodeInfo.Filepath);
+
+        // Update info:
+        byteCodeInfo.Dirty       = false;
+        byteCodeInfo.Generation += 1;
+    }
+}
+
+void ShaderManager::CallCompiler(const Path &src, const Path &dst)
+{
+    // TODO: Check if string encoding is ok for "system":
+    auto srcStr = src.String();
+    auto dstStr = dst.String();
+
+    std::string cmd = "glslc --target-env=vulkan1.3 " + srcStr + " -o " + dstStr;
+
+    // TODO: maybe figure out a nicer way to do this:
+    system(cmd.c_str());
+}
+
+// === Helper definitions: ======================================
+
+Path ShaderManager::GetDstPath(const Path &src)
 {
     auto parentPath    = src.Parent();
     auto relParentPath = parentPath.Relative(mSourceDir);
 
-    auto        extension = src.Extension();
-    std::string filename  = src.Stem();
-
-    if (extension == ".vert")
-        filename += "Vert.spv";
-    else if (extension == ".frag")
-        filename += "Frag.spv";
-    else if (extension == ".comp")
-        filename += "Comp.spv";
-    else
-        return std::nullopt;
+    std::string filename  = src.Filename() + ".spv";
 
     return mBytecodeDir / relParentPath / filename;
+}
+
+static bool ContainsIncludeDirective(const std::string &line)
+{
+    const std::regex incRegex("[[:blank:]]*#[[:blank:]]*include[[:blank:]]+\".*\"");
+    return std::regex_match(line, incRegex);
 }
 
 static std::string GetFilename(const std::string &includeLine)
@@ -113,158 +187,55 @@ static std::string GetFilename(const std::string &includeLine)
     return includeLine.substr(first + 1, last - first - 1);
 }
 
-static std::vector<size_t> GetIncludedFileIds(Path &srcDir, const std::vector<Path> &fileList, size_t id)
+static std::vector<Path> GetImmediateIncludePaths(Path &path)
 {
-    std::vector<size_t> res;
-
-    const auto &path = fileList.at(id);
+    std::vector<Path> res{};
 
     auto file = *FileHandle::TryOpen(path.String());
 
-    const std::regex incRegex("[[:blank:]]*#[[:blank:]]*include[[:blank:]]+\".*\"");
+    std::string line;
 
-    std::string currentLine;
-    while (file.GetLine(currentLine))
+    while (file.GetLine(line))
     {
-        if (std::regex_match(currentLine, incRegex))
+        if (ContainsIncludeDirective(line))
         {
-            auto filepath = srcDir / GetFilename(currentLine);
-
-            auto iter = std::ranges::find(fileList, filepath);
-
-            size_t index = std::distance(fileList.begin(), iter);
-
-            if (index != fileList.size())
-            {
-                res.push_back(index);
-            }
+            auto includePath = path.Parent() / GetFilename(line);
+            res.push_back(includePath);
         }
     }
 
     return res;
 }
 
-static std::vector<std::vector<size_t>> GetAdjacencyList(Path &srcDir, const std::vector<Path> &fileList)
+// === Update Listener implementation: ========================================
+
+UpdateListener::UpdateListener([[maybe_unused]] std::function<void()> callback)
+    : mCallback(std::move(callback))
 {
-    const size_t numFiles = fileList.size();
-
-    std::vector<std::vector<size_t>> res(numFiles);
-
-    for (size_t i = 0; i < numFiles; i++)
-    {
-        res[i] = GetIncludedFileIds(srcDir, fileList, i);
-    }
-
-    return res;
 }
 
-void ShaderManager::CompileToBytecode()
+void UpdateListener::handleFileAction(
+    efsw::WatchID      watchid,
+    const std::string &dir,
+    const std::string &filename,
+    efsw::Action       action,
+    std::string        oldFilename
+)
 {
-    using namespace std::views;
+    (void)watchid;
+    (void)dir;
+    (void)filename;
+    (void)action;
+    (void)oldFilename;
 
-    mCompilationScheduled = false;
-
-    // Retrieve shader source file list:
-    std::vector<Path> fileList;
-
-    for (auto &&dir : RecursiveDirectoryRange(mSourceDir))
+    switch (action)
     {
-        if (dir.IsRegularFile())
-        {
-            fileList.emplace_back(dir);
+        case efsw::Actions::Modified: {
+            mCallback();
+            break;
         }
-    }
-
-    // Construct adjacency list out of it, based on the presence of
-    // include directives:
-    auto adjacencyList = GetAdjacencyList(mSourceDir, fileList);
-
-    // TODO: Check if graph represented by the adjacency list is acyclic
-
-    // Reverse the adjacency list:
-    std::vector<std::vector<size_t>> reverseList(adjacencyList.size());
-
-    for (size_t i = 0; i < adjacencyList.size(); i++)
-    {
-        for (auto elem : adjacencyList[i])
-            reverseList[elem].push_back(i);
-    }
-
-    // Assume that files that are not included anywhere are the ones
-    // to be compiled:
-
-    std::set<size_t> nonHeaderIds;
-
-    for (auto [idx, sublist] : enumerate(reverseList))
-    {
-        if (sublist.size() == 0)
-            nonHeaderIds.insert(idx);
-    }
-
-    // Prune the set of compilable files based on
-    // wether or not they or their included fles
-    // have been updated since last run:
-
-    struct CompilerArgs {
-        Path Src;
-        Path Dst;
-    };
-
-    std::vector<CompilerArgs> data;
-
-    for (auto id : nonHeaderIds)
-    {
-        auto srcPath = fileList.at(id);
-
-        auto dstPathOpt = GetDstPath(srcPath);
-
-        if (!dstPathOpt.has_value())
-            continue;
-
-        Path &dstPath = *dstPathOpt;
-
-        // If dst exists and is newer than src
-        // there is no need to call the compiler.
-        bool alreadyExists = dstPath.Exists();
-
-        if (alreadyExists)
-        {
-            auto dstTime = dstPath.LastWriteTime();
-            auto srcTime = srcPath.LastWriteTime();
-
-            // TODO: this currently only supporst 1-long include chains
-            // It should really traverse the whole include DAG.
-            for (auto headerId : adjacencyList[id])
-            {
-                auto headerTime = fileList[headerId].LastWriteTime();
-
-                srcTime = std::max(srcTime, headerTime);
-            }
-
-            if (srcTime < dstTime)
-                continue;
+        default: {
+            break;
         }
-
-        // Append compiler call arguments:
-        data.push_back(
-            CompilerArgs{
-                .Src = srcPath,
-                .Dst = dstPath,
-            }
-        );
-    }
-
-    // Call glslc compiler with all collected arguments:
-
-    for (const auto &args : data)
-    {
-        // TODO: Check if string encoding is ok for system:
-        auto srcDir = args.Src.String();
-        auto dstDir = args.Dst.String();
-
-        std::string cmd = "glslc --target-env=vulkan1.3 " + srcDir + " -o " + dstDir;
-
-        // TODO: maybe figure out a nicer way to do this:
-        system(cmd.c_str());
     }
 }

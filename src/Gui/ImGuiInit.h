@@ -9,15 +9,15 @@ struct EventFeedback {
     bool IsBackgroundClicked = false;
 };
 
-class ImGuiBackend{
-public:
-    ImGuiBackend(GLFWwindow* window, VulkanContext& ctx);
+class ImGuiBackend {
+  public:
+    ImGuiBackend(GLFWwindow *window, VulkanContext &ctx);
     ~ImGuiBackend();
 
-    ImGuiBackend(const ImGuiBackend&) = delete;
-    ImGuiBackend& operator=(const ImGuiBackend&) = delete;
-    ImGuiBackend(ImGuiBackend&&) = delete;
-    ImGuiBackend& operator=(ImGuiBackend&&) = delete;
+    ImGuiBackend(const ImGuiBackend &)            = delete;
+    ImGuiBackend &operator=(const ImGuiBackend &) = delete;
+    ImGuiBackend(ImGuiBackend &&)                 = delete;
+    ImGuiBackend &operator=(ImGuiBackend &&)      = delete;
 
     void BeginFrame();
     void EndFrame();
@@ -25,12 +25,12 @@ public:
     EventFeedback OnEvent(Event::EventVariant event);
 
     void RecordCommands(VkCommandBuffer cmd);
-private:
+
+  private:
     void InitVulkanBackend();
 
-private:
+  private:
     VulkanContext   &mCtx;
-    GLFWwindow*      mWindow;
+    GLFWwindow      *mWindow;
     VkDescriptorPool mDescriptorPool;
 };
-

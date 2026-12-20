@@ -9,8 +9,9 @@
 
 #include "imgui.h"
 
-PostProcessor::PostProcessor(VulkanContext &ctx, VkDescriptorPool staticPool)
+PostProcessor::PostProcessor(VulkanContext &ctx, ShaderManager &manager, VkDescriptorPool staticPool)
     : mCtx(ctx)
+    , mShaderManager(manager)
     , mBloomDownscalePipeline(ctx)
     , mBloomUpscalePipeline(ctx)
     , mFinalPipeline(ctx)
@@ -46,20 +47,22 @@ void PostProcessor::OnImGui()
 
 void PostProcessor::RebuildPipelines()
 {
-    ComputePipelineBuilder(mBloomDownscalePipeline)
-        .SetDebugName("PostfxBloomDownsample")
-        .SetShaderPath("assets/spirv/postfx/BloomDownsampleComp.spv")
-        .Build(mCtx);
+    // clang-format off
+    mBloomDownscalePipeline.Rebuild(mShaderManager, {
+        .DebugName = "PostfxBloomDownsample",
+        .Source    = ShaderSource{"postfx/BloomDownsample.comp"},
+    });
 
-    ComputePipelineBuilder(mBloomUpscalePipeline)
-        .SetDebugName("PostfxBloomUpsample")
-        .SetShaderPath("assets/spirv/postfx/BloomUpsampleComp.spv")
-        .Build(mCtx);
+    mBloomUpscalePipeline.Rebuild(mShaderManager, {
+        .DebugName = "PostfxBloomUpsample",
+        .Source    = ShaderSource{"postfx/BloomUpsample.comp"},
+    });
 
-    ComputePipelineBuilder(mFinalPipeline)
-        .SetDebugName("PostxFinal")
-        .SetShaderPath("assets/spirv/postfx/FinalComp.spv")
-        .Build(mCtx);
+    mFinalPipeline.Rebuild(mShaderManager, {
+        .DebugName = "PostxFinal",
+        .Source    = ShaderSource{"postfx/Final.comp"},
+    });
+    // clang-format on
 }
 
 void PostProcessor::RecreateSwapchainResources(Image &renderTarget, VkImageView renderTargetView)

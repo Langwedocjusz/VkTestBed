@@ -75,12 +75,12 @@ void FileHandle::SeekG(int64_t offset, Dir dir)
     auto rawDir = [&]() {
         switch (dir)
         {
-        case Dir::Beg:
-            return std::ios::beg;
-        case Dir::Cur:
-            return std::ios::cur;
-        case Dir::End:
-            return std::ios::end;
+            case Dir::Beg:
+                return std::ios::beg;
+            case Dir::Cur:
+                return std::ios::cur;
+            case Dir::End:
+                return std::ios::end;
         }
         std::unreachable();
     }();

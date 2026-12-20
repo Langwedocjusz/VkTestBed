@@ -256,93 +256,93 @@ GeometryData VertexPacking::Encode(PrimitiveData &prim, Vertex::Layout vLayout)
     {
         switch (*layout)
         {
-        case Vertex::PullLayout::Naive: {
-            auto data = new (geo.VertexData.Data) Vertex::PullNaive[prim.VertexCount];
+            case Vertex::PullLayout::Naive: {
+                auto data = new (geo.VertexData.Data) Vertex::PullNaive[prim.VertexCount];
 
-            for (size_t vertIdx = 0; vertIdx < prim.VertexCount; vertIdx++)
-            {
-                data[vertIdx] = Vertex::PullNaive{
-                    .Position  = prim.Positions[vertIdx],
-                    .TexCoordX = prim.TexCoords[vertIdx].x,
-                    .Normal    = prim.Normals[vertIdx],
-                    .TexCoordY = prim.TexCoords[vertIdx].y,
-                    .Tangent   = prim.Tangents[vertIdx],
-                };
+                for (size_t vertIdx = 0; vertIdx < prim.VertexCount; vertIdx++)
+                {
+                    data[vertIdx] = Vertex::PullNaive{
+                        .Position  = prim.Positions[vertIdx],
+                        .TexCoordX = prim.TexCoords[vertIdx].x,
+                        .Normal    = prim.Normals[vertIdx],
+                        .TexCoordY = prim.TexCoords[vertIdx].y,
+                        .Tangent   = prim.Tangents[vertIdx],
+                    };
+                }
+
+                break;
             }
+            case Vertex::PullLayout::Compressed: {
+                auto data = new (geo.VertexData.Data) Vertex::PullCompressed[prim.VertexCount];
 
-            break;
-        }
-        case Vertex::PullLayout::Compressed: {
-            auto data = new (geo.VertexData.Data) Vertex::PullCompressed[prim.VertexCount];
+                for (size_t vertIdx = 0; vertIdx < prim.VertexCount; vertIdx++)
+                {
+                    glm::vec3 pos      = prim.Positions[vertIdx];
+                    glm::vec2 texcoord = prim.TexCoords[vertIdx];
+                    glm::vec3 normal   = prim.Normals[vertIdx];
+                    glm::vec4 tangent  = prim.Tangents[vertIdx];
 
-            for (size_t vertIdx = 0; vertIdx < prim.VertexCount; vertIdx++)
-            {
-                glm::vec3 pos      = prim.Positions[vertIdx];
-                glm::vec2 texcoord = prim.TexCoords[vertIdx];
-                glm::vec3 normal   = prim.Normals[vertIdx];
-                glm::vec4 tangent  = prim.Tangents[vertIdx];
+                    // Normalize position to [0,1]^3:
+                    // TODO: Think if there is a better way to prevent division by zero:
+                    pos = pos - prim.BBox.Center;
+                    pos = pos / (prim.BBox.Extent + 0.001f);
+                    pos = 0.5f * pos + 0.5f;
 
-                // Normalize position to [0,1]^3:
-                // TODO: Think if there is a better way to prevent division by zero:
-                pos = pos - prim.BBox.Center;
-                pos = pos / (prim.BBox.Extent + 0.001f);
-                pos = 0.5f * pos + 0.5f;
+                    // Normalize texcoords to [0,1]^2:
+                    texcoord = texcoord - prim.TexBounds.Center;
+                    texcoord = texcoord / (prim.TexBounds.Extent);
+                    texcoord = 0.5f * texcoord + 0.5f;
 
-                // Normalize texcoords to [0,1]^2:
-                texcoord = texcoord - prim.TexBounds.Center;
-                texcoord = texcoord / (prim.TexBounds.Extent);
-                texcoord = 0.5f * texcoord + 0.5f;
+                    // Make sure normal and tangent are not ill-defined:
+                    // TODO: This should be already caught by logic in the importer,
+                    // not sure how this keeps slipping through...
+                    glm::vec3 tan3{tangent};
 
-                // Make sure normal and tangent are not ill-defined:
-                // TODO: This should be already caught by logic in the importer,
-                // not sure how this keeps slipping through...
-                glm::vec3 tan3{tangent};
+                    if (glm::length(normal) < 1e-6)
+                        normal = glm::vec3(0, -1, 0);
 
-                if (glm::length(normal) < 1e-6)
-                    normal = glm::vec3(0, -1, 0);
+                    if (glm::length(tan3) < 1e-6)
+                        tan3 = glm::vec3(1, 0, 0);
 
-                if (glm::length(tan3) < 1e-6)
-                    tan3 = glm::vec3(1, 0, 0);
+                    // Compress normal  with octahedral mapping,
+                    // encode tangent with Rodriguez angle:
+                    glm::vec2 normal2  = OctahedralMap(normal);
+                    float     tanAngle = RodriguezAngleNormalized(normal, tan3);
 
-                // Compress normal  with octahedral mapping,
-                // encode tangent with Rodriguez angle:
-                glm::vec2 normal2  = OctahedralMap(normal);
-                float     tanAngle = RodriguezAngleNormalized(normal, tan3);
+                    // Do clamp to catch small numerical inaccuracies:
+                    pos      = glm::clamp(pos, 0.0f, 1.0f);
+                    texcoord = glm::clamp(texcoord, 0.0f, 1.0f);
+                    normal2  = glm::clamp(normal2, 0.0f, 1.0f);
+                    tanAngle = glm::clamp(tanAngle, 0.0f, 1.0f);
 
-                // Do clamp to catch small numerical inaccuracies:
-                pos      = glm::clamp(pos, 0.0f, 1.0f);
-                texcoord = glm::clamp(texcoord, 0.0f, 1.0f);
-                normal2  = glm::clamp(normal2, 0.0f, 1.0f);
-                tanAngle = glm::clamp(tanAngle, 0.0f, 1.0f);
+                    // Sanity check - is everything normalized?
+                    vassert(IsNormalized(pos));
+                    vassert(IsNormalized(texcoord));
+                    vassert(IsNormalized(normal2));
+                    vassert(IsNormalized(tanAngle));
 
-                // Sanity check - is everything normalized?
-                vassert(IsNormalized(pos));
-                vassert(IsNormalized(texcoord));
-                vassert(IsNormalized(normal2));
-                vassert(IsNormalized(tanAngle));
+                    // Quantize to uint16/uint8 and store:
+                    auto qPos      = QuantizeVec3<uint16_t>(pos);
+                    auto qTexCoord = QuantizeVec2<uint16_t>(texcoord);
 
-                // Quantize to uint16/uint8 and store:
-                auto qPos      = QuantizeVec3<uint16_t>(pos);
-                auto qTexCoord = QuantizeVec2<uint16_t>(texcoord);
+                    auto normalU8 = QuantizeVec2<uint8_t>(normal2);
+                    auto qNormal  = PackUint8sToUint16(normalU8[0], normalU8[1]);
 
-                auto normalU8 = QuantizeVec2<uint8_t>(normal2);
-                auto qNormal  = PackUint8sToUint16(normalU8[0], normalU8[1]);
+                    auto tangentU8 = QuantizeNormalized<uint8_t>(tanAngle);
+                    auto signU8    = static_cast<uint8_t>(tangent.w > 0.0f);
 
-                auto tangentU8 = QuantizeNormalized<uint8_t>(tanAngle);
-                auto signU8    = static_cast<uint8_t>(tangent.w > 0.0f);
+                    auto qTangent = PackUint8sToUint16(tangentU8, signU8);
 
-                auto qTangent = PackUint8sToUint16(tangentU8, signU8);
+                    data[vertIdx] = Vertex::PullCompressed{
+                        .Pos      = qPos,
+                        .TexCoord = qTexCoord,
+                        .Normal   = qNormal,
+                        .Tangent  = qTangent,
+                    };
+                }
 
-                data[vertIdx] = Vertex::PullCompressed{
-                    .Pos      = qPos,
-                    .TexCoord = qTexCoord,
-                    .Normal   = qNormal,
-                    .Tangent  = qTangent,
-                };
+                break;
             }
-
-            break;
-        }
         }
     }
 

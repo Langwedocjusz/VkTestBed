@@ -84,7 +84,7 @@ std::string Path::String() const
 
 std::string Path::Filename() const
 {
-    auto u8Fileanme = mImpl->Path.stem().u8string();
+    auto u8Fileanme = mImpl->Path.filename().u8string();
     return std::string(CharFromUtf8String(u8Fileanme));
 }
 
@@ -140,9 +140,9 @@ int64_t Path::LastWriteTime() const
     return duration_cast<microseconds>(sys.time_since_epoch()).count();
 }
 
-void Path::CreateDirectory() const
+void Path::CreateDirectories() const
 {
-    std::filesystem::create_directory(mImpl->Path);
+    std::filesystem::create_directories(mImpl->Path);
 }
 
 Path operator/(const Path &lhs, const Path &rhs)

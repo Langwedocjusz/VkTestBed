@@ -17,7 +17,7 @@
 
 class MinimalPbrRenderer final : public IRenderer {
   public:
-    MinimalPbrRenderer(VulkanContext &ctx, FrameInfo &info, Camera &camera);
+    MinimalPbrRenderer(VulkanContext &ctx, ShaderManager &manager, FrameInfo &info, Camera &camera);
     ~MinimalPbrRenderer();
 
     void OnUpdate([[maybe_unused]] float deltaTime) override;
@@ -114,8 +114,8 @@ class MinimalPbrRenderer final : public IRenderer {
     void OutlinePass(VkCommandBuffer cmd, SceneKey highlightedObj);
 
     [[nodiscard]] VkCompareOp GetMainCompareOp() const;
-    void DisableBlending(VkCommandBuffer cmd);
-    void EnableBlending(VkCommandBuffer cmd);
+    void                      DisableBlending(VkCommandBuffer cmd);
+    void                      EnableBlending(VkCommandBuffer cmd);
 
     template <typename MaterialFn, typename InstanceFn>
     void DrawAllInstancesFrustumCulled(
@@ -258,7 +258,7 @@ class MinimalPbrRenderer final : public IRenderer {
 
     // Object whose outline should be drawn:
     std::optional<SceneKey> mLastHighlightedObjKey = std::nullopt;
-    
+
     // Corresponding selection of drawable instances:
     std::vector<DrawableInstanceRef> mSelectedDrawableInstances;
 

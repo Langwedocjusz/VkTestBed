@@ -29,6 +29,7 @@ class Application::Impl {
     SystemWindow  mWindow;
     VulkanContext mCtx;
     ImGuiBackend  mImGuiBackend;
+    ShaderManager mShaderManager;
 
     Camera        mCamera;
     RenderContext mRender;
@@ -36,8 +37,6 @@ class Application::Impl {
     Scene       mScene;
     SceneEditor mSceneEditor;
     SceneGui    mSceneGui;
-
-    ShaderManager mShaderManager;
 
     float            mDeltaTimeSeconds = 0.0f;
     Timer::TimePoint mOldTime;
@@ -52,14 +51,15 @@ class Application::Impl {
 // NOTE: Renderer must be initialized after imgui backend, since it may need
 // imgui descriptor pool to allocate descriptors
 // for debug images:
+
 Application::Impl::Impl()
     : mWindow(800, 600, "Vulkanik", static_cast<void *>(this))
     , mCtx(mWindow)
     , mImGuiBackend(mWindow.Get(), mCtx)
-    , mRender(mCtx, mImGuiBackend, mCamera)
+    , mShaderManager(mCtx, "assets/shaders", "assets/spirv")
+    , mRender(mCtx, mImGuiBackend, mShaderManager, mCamera)
     , mSceneEditor(mScene)
     , mSceneGui(mSceneEditor, mCamera)
-    , mShaderManager("assets/shaders", "assets/spirv")
 {
     mWindow.SetEventCallback([](void *usrPtr, Event::EventVariant event) {
         auto app = static_cast<Impl *>(usrPtr);
@@ -84,33 +84,37 @@ void Application::Impl::Run()
         mWindow.PollEvents();
 
         // Recreate swapchain and related resources if necessary:
-        bool handleResize = !mStillResizing && (mResizeRequested || !mCtx.ActiveSwapchain->Ok);
-
-        // Bailing from doing the rendering while resizing as with current
-        // setup it would be invalid anyway, and recreating all resources
-        // each frame to make it valid makes the resize less responsive.
-        if (mStillResizing)
         {
-            // Setting this to false each frame to catch first non-resizing frame:
-            mStillResizing = false;
-            continue;
-        }
+            bool handleResize = !mStillResizing && (mResizeRequested || !mCtx.ActiveSwapchain->Ok);
 
-        if (handleResize)
-        {
-            mRender.ResizeSwapchain();
-            mResizeRequested = false;
-        }
+            // Bailing from doing the rendering while resizing as with current
+            // setup it would be invalid anyway, and recreating all resources
+            // each frame to make it valid makes the resize less responsive.
+            if (mStillResizing)
+            {
+                // Setting this to false each frame to catch first non-resizing frame:
+                mStillResizing = false;
+                continue;
+            }
 
-        // Reload the scene if necessary:
-        if (mScene.UpdateRequested())
-            mRender.LoadScene(mScene);
+            if (handleResize)
+            {
+                mRender.ResizeSwapchain();
+                mResizeRequested = false;
+            }
+        }
 
         // Reload shaders if necessary:
         if (mShaderManager.CompilationScheduled())
         {
-            mShaderManager.CompileToBytecode();
+            mShaderManager.CompileBytecode();
             mRender.RebuildPipelines();
+        }
+
+        // Reload the scene if necessary:
+        if (mScene.UpdateRequested())
+        {
+            mRender.LoadScene(mScene);
         }
 
         // Handle object picking if requested:
@@ -123,12 +127,14 @@ void Application::Impl::Run()
             mSceneGui.SetSelection(pickedId);
         }
 
-        // Update Renderer and Scene Editor:
-        const auto extent = mCtx.ActiveSwapchain->Extent;
+        // Run update functions:
+        {
+            const auto extent = mCtx.ActiveSwapchain->Extent;
 
-        mCamera.OnUpdate(mDeltaTimeSeconds, extent.width, extent.height);
-        mRender.OnUpdate(mDeltaTimeSeconds);
-        mSceneEditor.OnUpdate();
+            mCamera.OnUpdate(mDeltaTimeSeconds, extent.width, extent.height);
+            mRender.OnUpdate(mDeltaTimeSeconds);
+            mSceneEditor.OnUpdate();
+        }
 
         // Collect imgui calls:
         {
@@ -146,7 +152,7 @@ void Application::Impl::Run()
         FrameMark;
     }
 
-    // Make sure GPU is idle before destructor runs:
+    // Make sure GPU is idle before member destructors run:
     vkDeviceWaitIdle(mCtx.Device);
 }
 

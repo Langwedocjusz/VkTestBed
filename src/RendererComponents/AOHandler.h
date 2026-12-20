@@ -12,7 +12,7 @@
 
 class AOHandler {
   public:
-    AOHandler(VulkanContext &ctx, Camera &cam, VkDescriptorPool staticPool);
+    AOHandler(VulkanContext &ctx, ShaderManager &manager, Camera &cam, VkDescriptorPool staticPool);
 
     void OnImGui();
 
@@ -53,6 +53,7 @@ class AOHandler {
     };
 
     VulkanContext &mCtx;
+    ShaderManager &mShaderManager;
     Camera        &mCamera;
 
     std::unique_ptr<ResourceCache> mResourceCache = nullptr;

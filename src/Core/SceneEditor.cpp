@@ -241,26 +241,26 @@ void SceneEditor::HandleNodeOp()
 {
     switch (mNodeOpType)
     {
-    case NodeOp::Move: {
-        HandleNodeMove();
-        // TODO: this can be optimized to only update
-        // affected nodes:
-        UpdateTransforms(&GraphRoot);
-        break;
-    }
-    case NodeOp::Delete: {
-        HandleNodeDelete();
-        mScene.RequestUpdate(Scene::UpdateFlag::Objects);
-        break;
-    }
-    case NodeOp::Copy: {
-        HandleNodeCopy();
-        mScene.RequestUpdate(Scene::UpdateFlag::Objects);
-        break;
-    }
-    case NodeOp::None: {
-        break;
-    }
+        case NodeOp::Move: {
+            HandleNodeMove();
+            // TODO: this can be optimized to only update
+            // affected nodes:
+            UpdateTransforms(&GraphRoot);
+            break;
+        }
+        case NodeOp::Delete: {
+            HandleNodeDelete();
+            mScene.RequestUpdate(Scene::UpdateFlag::Objects);
+            break;
+        }
+        case NodeOp::Copy: {
+            HandleNodeCopy();
+            mScene.RequestUpdate(Scene::UpdateFlag::Objects);
+            break;
+        }
+        case NodeOp::None: {
+            break;
+        }
     }
 
     mNodeOpType = NodeOp::None;

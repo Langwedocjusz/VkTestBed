@@ -1,6 +1,7 @@
 BasedOnStyle: Microsoft
 ColumnLimit: 120
 IndentWidth: 4
+IndentCaseLabels: true
 UseTab: Never
 BreakBeforeBraces: Custom
 BreakConstructorInitializers: BeforeComma

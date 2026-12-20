@@ -9,8 +9,9 @@
 
 #include "imgui.h"
 
-AOHandler::AOHandler(VulkanContext &ctx, Camera &camera, VkDescriptorPool staticPool)
+AOHandler::AOHandler(VulkanContext &ctx, ShaderManager &manager, Camera &camera, VkDescriptorPool staticPool)
     : mCtx(ctx)
+    , mShaderManager(manager)
     , mCamera(camera)
     , mZGenPipeline(ctx)
     , mZMipGenPipeline(ctx)
@@ -54,25 +55,27 @@ void AOHandler::OnImGui()
 
 void AOHandler::RebuildPipelines()
 {
-    ComputePipelineBuilder(mZGenPipeline)
-        .SetDebugName("AOZBufferPipeline")
-        .SetShaderPath("assets/spirv/ao/ZGenComp.spv")
-        .Build(mCtx);
+    // clang-format off
+    mZGenPipeline.Rebuild(mShaderManager, {
+        .DebugName = "AOZBufferPipeline",
+        .Source    = ShaderSource{"ao/ZGen.comp"},
+    });
 
-    ComputePipelineBuilder(mZMipGenPipeline)
-        .SetDebugName("AOZBufferMipPipeline")
-        .SetShaderPath("assets/spirv/ao/ZMipGenComp.spv")
-        .Build(mCtx);
+    mZMipGenPipeline.Rebuild(mShaderManager, {
+        .DebugName = "AOZBufferMipPipeline",
+        .Source    = ShaderSource{"ao/ZMipGen.comp"},
+    });
 
-    ComputePipelineBuilder(mAOGenPipeline)
-        .SetDebugName("AOGenPipeline")
-        .SetShaderPath("assets/spirv/ao/AOGenComp.spv")
-        .Build(mCtx);
+    mAOGenPipeline.Rebuild(mShaderManager, {
+        .DebugName = "AOGenPipeline",
+        .Source    = ShaderSource{"ao/AOGen.comp"},
+    });
 
-    ComputePipelineBuilder(mBilateralPipeline)
-        .SetDebugName("AOBilateralPipeline")
-        .SetShaderPath("assets/spirv/ao/AOBilateralComp.spv")
-        .Build(mCtx);
+    mBilateralPipeline.Rebuild(mShaderManager, {
+        .DebugName = "AOBilateralPipeline",
+        .Source    = ShaderSource{"ao/AOBilateral.comp"},
+    });
+    // clang-format on
 }
 
 void AOHandler::RecreateSwapchainResources()

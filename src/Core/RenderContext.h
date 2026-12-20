@@ -15,12 +15,12 @@
 
 class RenderContext {
   public:
-    RenderContext(VulkanContext &ctx, ImGuiBackend &backend, Camera &camera);
+    RenderContext(VulkanContext &ctx, ImGuiBackend &backend, ShaderManager &manager, Camera &camera);
 
-    RenderContext(const RenderContext&) = delete;
-    RenderContext& operator=(const RenderContext&) = delete;
-    RenderContext(RenderContext &&) = delete;
-    RenderContext& operator=(RenderContext &&) = delete;
+    RenderContext(const RenderContext &)            = delete;
+    RenderContext &operator=(const RenderContext &) = delete;
+    RenderContext(RenderContext &&)                 = delete;
+    RenderContext &operator=(RenderContext &&)      = delete;
 
     void OnUpdate(float deltaTime);
     void OnImGui();
@@ -42,9 +42,10 @@ class RenderContext {
   private:
     VulkanContext &mCtx;
     ImGuiBackend  &mImGuiBackend;
+    ShaderManager &mShaderManager;
     Camera        &mCamera;
 
-    FrameInfo      mFrameInfo;
+    FrameInfo mFrameInfo;
 
     RendererFactory            mFactory;
     std::unique_ptr<IRenderer> mRenderer;

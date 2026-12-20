@@ -109,14 +109,14 @@ VkCommandPool vkutils::CreateCommandPool(VulkanContext &ctx, QueueType qtype)
 
     switch (qtype)
     {
-    case QueueType::Graphics: {
-        queueFamilyId = ctx.Queues.Graphics.Index;
-        break;
-    }
-    case QueueType::Present: {
-        queueFamilyId = ctx.Queues.Present.Index;
-        break;
-    }
+        case QueueType::Graphics: {
+            queueFamilyId = ctx.Queues.Graphics.Index;
+            break;
+        }
+        case QueueType::Present: {
+            queueFamilyId = ctx.Queues.Present.Index;
+            break;
+        }
     }
 
     VkCommandPoolCreateInfo poolInfo = {};

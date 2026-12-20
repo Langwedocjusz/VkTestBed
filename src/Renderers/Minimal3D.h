@@ -10,7 +10,7 @@
 
 class Minimal3DRenderer final : public IRenderer {
   public:
-    Minimal3DRenderer(VulkanContext &ctx, FrameInfo &info, Camera &camera);
+    Minimal3DRenderer(VulkanContext &ctx, ShaderManager &manager, FrameInfo &info, Camera &camera);
 
     void OnUpdate([[maybe_unused]] float deltaTime) override;
     void OnImGui() override;

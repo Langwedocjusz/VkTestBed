@@ -16,8 +16,9 @@
 #include <bit>
 #include <cmath>
 
-EnvironmentHandler::EnvironmentHandler(VulkanContext &ctx, VkDescriptorPool staticPool, BackgroundInfo info)
+EnvironmentHandler::EnvironmentHandler(VulkanContext &ctx, ShaderManager &manager, VkDescriptorPool staticPool, BackgroundInfo info)
     : mCtx(ctx)
+    , mShaderManager(manager)
     , mStaticPool(staticPool)
     , mEquiRectToCubePipeline(ctx)
     , mIrradianceSHPipeline(ctx)
@@ -212,46 +213,44 @@ EnvironmentHandler::EnvironmentHandler(VulkanContext &ctx, VkDescriptorPool stat
 
 void EnvironmentHandler::RebuildPipelines(BackgroundInfo info)
 {
-    ComputePipelineBuilder(mEquiRectToCubePipeline)
-        .SetDebugName("EnvEquToCubePipeline")
-        .SetShaderPath("assets/spirv/environment/EquiToCubeComp.spv")
-        .Build(mCtx);
+    // clang-format off
+    mEquiRectToCubePipeline.Rebuild(mShaderManager, {
+        .DebugName = "EnvEquToCubePipeline",
+        .Source    = ShaderSource{"environment/EquiToCube.comp"},
+    });
 
-    ComputePipelineBuilder(mIrradianceSHPipeline)
-        .SetDebugName("EnvIrradianceSHPipeline")
-        .SetShaderPath("assets/spirv/environment/IrradianceCalcSHComp.spv")
-        .Build(mCtx);
+    mIrradianceSHPipeline.Rebuild(mShaderManager, {
+        .DebugName = "EnvIrradianceSHPipeline",
+        .Source    = ShaderSource{"environment/IrradianceCalcSH.comp"},
+    });
 
-    ComputePipelineBuilder(mIrradianceReducePipeline)
-        .SetDebugName("EnvIrradianceReducePipeline")
-        .SetShaderPath("assets/spirv/environment/IrradianceReduceComp.spv")
-        .Build(mCtx);
+    mIrradianceReducePipeline.Rebuild(mShaderManager, {
+        .DebugName = "EnvIrradianceReducePipeline",
+        .Source    = ShaderSource{"environment/IrradianceReduce.comp"},
+    });
 
-    ComputePipelineBuilder(mPrefilteredGenPipeline)
-        .SetDebugName("EnvPrefilteredGenPipeline")
-        .SetShaderPath("assets/spirv/environment/PrefilteredGenComp.spv")
-        .Build(mCtx);
+    mPrefilteredGenPipeline.Rebuild(mShaderManager, {
+        .DebugName = "EnvPrefilteredGenPipeline",
+        .Source    = ShaderSource{"environment/PrefilteredGen.comp"},
+    });
 
-    ComputePipelineBuilder(mIntegrationGenPipeline)
-        .SetDebugName("EnvIntegrationPipeline")
-        .SetShaderPath("assets/spirv/environment/IntegrationGenComp.spv")
-        .Build(mCtx);
+    mIntegrationGenPipeline.Rebuild(mShaderManager, {
+        .DebugName = "EnvIntegrationPipeline",
+        .Source    = ShaderSource{"environment/IntegrationGen.comp"},
+    });
 
-    GraphicsPipelineBuilder(mBackgroundPipeline)
-        .SetDebugName("EnvBackgroundPipeline")
-        .SetShaderPathVertex("assets/spirv/environment/BackgroundVert.spv")
-        .SetShaderPathFragment("assets/spirv/environment/BackgroundFrag.spv")
-        // No vertex format, since we just hardcode the fullscreen
-        // triangle in the vertex shader:
-        .SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
-        .SetPolygonMode(VK_POLYGON_MODE_FILL)
-        .SetCullMode(VK_CULL_MODE_BACK_BIT, VK_FRONT_FACE_COUNTER_CLOCKWISE)
-        .SetColorFormat(info.ColorFormat)
-        .EnableDepthTest(VK_COMPARE_OP_LESS_OR_EQUAL)
-        .SetDepthFormat(info.DepthFormat)
-        .SetStencilFormat(info.DepthFormat)
-        .SetMultisampling(info.SampleCount)
-        .Build(mCtx);
+    mBackgroundPipeline.Rebuild(mShaderManager, {
+        .DebugName      = "EnvBackgroundPipeline",
+        .VertexSource   = ShaderSource{"environment/Background.vert"},
+        .FragmentSource = ShaderSource{"environment/Background.frag"},
+        .ColorFormat    = info.ColorFormat,
+        .DepthFormat    = info.DepthFormat,
+        .StencilFormat  = info.DepthFormat,
+        .DepthTest      = true,
+        .DepthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL,
+        .SampleCount    = info.SampleCount,
+    });
+    // clang-format on
 }
 
 void EnvironmentHandler::LoadEnvironment(const Scene &scene)

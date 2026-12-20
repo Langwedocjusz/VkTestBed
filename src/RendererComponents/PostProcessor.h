@@ -6,7 +6,7 @@
 
 class PostProcessor {
   public:
-    PostProcessor(VulkanContext &ctx, VkDescriptorPool staticPool);
+    PostProcessor(VulkanContext &ctx, ShaderManager &manager, VkDescriptorPool staticPool);
 
     void OnImGui();
 
@@ -25,9 +25,11 @@ class PostProcessor {
 
   private:
     VulkanContext &mCtx;
+    ShaderManager &mShaderManager;
 
-    // Using UNORM, since my driver didn't support image with
-    // rgba8_srgb | transfer_src | storage image:
+    // Using UNORM, since vulkan spec does not guarantee presence 
+    // of SRGB format for transfer_src | storage image usage. 
+    // And my driver in fact did not support it :)
     static constexpr VkFormat FinalFormat = VK_FORMAT_R8G8B8A8_UNORM;
     std::optional<Texture>    mFinalTarget;
 

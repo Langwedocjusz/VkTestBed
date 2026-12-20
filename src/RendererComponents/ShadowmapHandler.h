@@ -43,7 +43,7 @@ class ShadowmapHandler {
     };
 
   public:
-    ShadowmapHandler(VulkanContext &ctx, const PipelineInfo &info);
+    ShadowmapHandler(VulkanContext &ctx, ShaderManager &manager, const PipelineInfo &info);
 
     void OnUpdate(Camera &camera, glm::vec3 lightDir, AABB sceneAABB);
     void OnImGui();
@@ -114,7 +114,9 @@ class ShadowmapHandler {
     static constexpr uint32_t ShadowmapResolution = 2048;
     static constexpr VkFormat ShadowmapFormat     = VK_FORMAT_D32_SFLOAT;
 
-    VulkanContext              &mCtx;
+    VulkanContext &mCtx;
+    ShaderManager &mShaderManager;
+
     std::optional<PipelineInfo> mPipelineInfo = std::nullopt;
 
     // Configurable parameters:
@@ -167,7 +169,6 @@ class ShadowmapHandler {
     std::optional<Buffer> mDebugFrustumIndexBuffer;
 
     DeletionQueue mMainDeletionQueue;
-    DeletionQueue mPipelineDeletionQueue;
 };
 
 template <typename OpaqueFn, typename AlphaFn>

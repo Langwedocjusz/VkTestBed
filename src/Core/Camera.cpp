@@ -233,16 +233,16 @@ static std::optional<Camera::Movement> KeyToMovement(int keycode)
 {
     switch (keycode)
     {
-    case VKTB_KEY_W:
-        return Camera::Movement::Forward;
-    case VKTB_KEY_S:
-        return Camera::Movement::Backward;
-    case VKTB_KEY_A:
-        return Camera::Movement::Left;
-    case VKTB_KEY_D:
-        return Camera::Movement::Right;
-    default:
-        return std::nullopt;
+        case VKTB_KEY_W:
+            return Camera::Movement::Forward;
+        case VKTB_KEY_S:
+            return Camera::Movement::Backward;
+        case VKTB_KEY_A:
+            return Camera::Movement::Left;
+        case VKTB_KEY_D:
+            return Camera::Movement::Right;
+        default:
+            return std::nullopt;
     }
 }
 

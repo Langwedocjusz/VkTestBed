@@ -14,17 +14,13 @@ enum class RendererType
 
 class RendererFactory {
   public:
-    RendererFactory(VulkanContext &ctx, FrameInfo &info, Camera &camera)
-        : mCtx(ctx)
-        , mInfo(info)
-        , mCamera(camera)
-    {
-    }
-
+    RendererFactory(VulkanContext &ctx, ShaderManager &manager, FrameInfo &info, Camera &camera);
+    
     std::unique_ptr<IRenderer> MakeRenderer(RendererType type);
 
   private:
     VulkanContext &mCtx;
+    ShaderManager &mShaderManager;
     FrameInfo     &mInfo;
     Camera        &mCamera;
 };

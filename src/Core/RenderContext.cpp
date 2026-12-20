@@ -4,10 +4,10 @@
 #include "Barrier.h"
 #include "Common.h"
 #include "Frame.h"
-#include "Image.h"
-#include "ImageData.h"
 #include "ImGuiInit.h"
 #include "ImGuiUtils.h"
+#include "Image.h"
+#include "ImageData.h"
 #include "Keycodes.h"
 #include "Renderer.h"
 #include "Scene.h"
@@ -21,11 +21,12 @@
 #include <memory>
 #include <optional>
 
-RenderContext::RenderContext(VulkanContext &ctx, ImGuiBackend &backend, Camera &camera)
+RenderContext::RenderContext(VulkanContext &ctx, ImGuiBackend &backend, ShaderManager &manager, Camera &camera)
     : mCtx(ctx)
     , mImGuiBackend(backend)
+    , mShaderManager(manager)
     , mCamera(camera)
-    , mFactory(ctx, mFrameInfo, mCamera)
+    , mFactory(mCtx, mShaderManager, mFrameInfo, mCamera)
     , mStatsCollector(ctx)
     , mMainDeletionQueue(ctx)
 {

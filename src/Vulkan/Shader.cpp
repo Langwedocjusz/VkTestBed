@@ -120,7 +120,7 @@ static ReflectionInfo GetReflectionInfo(std::vector<uint32_t> &code)
         ret.PushConstantsSize = pcBlocks[0]->size;
     }
 
-    // For compute shaders retrieve local group sizes for compute shaders:
+    // For compute shaders retrieve local group sizes:
 
     // Assume entry point is always called 'main':
     auto entryPoint = spvReflectGetEntryPoint(&module, "main");
@@ -147,13 +147,13 @@ ShaderStageInfo Shader::GetStageInfo(VulkanContext &ctx, const std::string &path
 {
     auto code = ReadSpirvBinary(path);
 
-    VkShaderModule vertModule = CreateShaderModule(ctx, code);
-    vassert(vertModule != VK_NULL_HANDLE, "Failed to create a shader module!");
+    VkShaderModule module = CreateShaderModule(ctx, code);
+    vassert(module != VK_NULL_HANDLE, "Failed to create a shader module!");
 
     VkPipelineShaderStageCreateInfo pipelineInfo{};
     pipelineInfo.sType  = VK_STRUCTURE_TYPE_PIPELINE_SHADER_STAGE_CREATE_INFO;
     pipelineInfo.stage  = stage;
-    pipelineInfo.module = vertModule;
+    pipelineInfo.module = module;
     pipelineInfo.pName  = "main";
 
     auto reflectionInfo = GetReflectionInfo(code);

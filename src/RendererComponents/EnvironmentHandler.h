@@ -28,7 +28,7 @@ class EnvironmentHandler {
     };
 
   public:
-    EnvironmentHandler(VulkanContext &ctx, VkDescriptorPool staticPool, BackgroundInfo info);
+    EnvironmentHandler(VulkanContext &ctx, ShaderManager &manager, VkDescriptorPool staticPool, BackgroundInfo info);
 
     void RebuildPipelines(BackgroundInfo info);
     void LoadEnvironment(const Scene &scene);
@@ -72,7 +72,9 @@ class EnvironmentHandler {
     static constexpr uint32_t PrefilteredSize = 256;
     static constexpr uint32_t IntegrationSize = 512;
 
-    VulkanContext   &mCtx;
+    VulkanContext &mCtx;
+    ShaderManager &mShaderManager;
+
     VkDescriptorPool mStaticPool;
 
     // Descriptor set exposed to the outside world:

@@ -80,8 +80,8 @@ void MinimalPbrRenderer::Drawable::Draw(VkCommandBuffer cmd)
 
 // === Renderer Implementation: ======================================================
 
-MinimalPbrRenderer::MinimalPbrRenderer(VulkanContext &ctx, FrameInfo &info, Camera &camera)
-    : IRenderer(ctx, info, camera)
+MinimalPbrRenderer::MinimalPbrRenderer(VulkanContext &ctx, ShaderManager &manager, FrameInfo &info, Camera &camera)
+    : IRenderer(ctx, manager, info, camera)
     , mZPrepassOpaquePipeline(ctx)
     , mZPrepassAlphaPipeline(ctx)
     , mMainPipeline(ctx)
@@ -206,10 +206,10 @@ MinimalPbrRenderer::MinimalPbrRenderer(VulkanContext &ctx, FrameInfo &info, Came
         .CurrentMultisampling = mMultisample,
     };
 
-    mEnvHandler.emplace(ctx, mStaticDescriptorPool, envInfo);
-    mShadowmapHandler.emplace(ctx, shadowInfo);
-    mAOHandler.emplace(ctx, camera, mStaticDescriptorPool);
-    mPostProcessor.emplace(ctx, mStaticDescriptorPool);
+    mEnvHandler.emplace(mCtx, mShaderManager, mStaticDescriptorPool, envInfo);
+    mShadowmapHandler.emplace(mCtx, mShaderManager, shadowInfo);
+    mAOHandler.emplace(mCtx, mShaderManager, camera, mStaticDescriptorPool);
+    mPostProcessor.emplace(mCtx, mShaderManager, mStaticDescriptorPool);
 
     // Build the owned graphics pipelines:
     RebuildOwnPipelines();
@@ -243,59 +243,60 @@ void MinimalPbrRenderer::EnableBlending(VkCommandBuffer cmd)
 
 void MinimalPbrRenderer::RebuildOwnPipelines()
 {
-    GraphicsPipelineBuilder(mZPrepassOpaquePipeline)
-        .SetDebugName("MinimalPBROpaquePrepassPipeline")
-        .SetShaderPathVertex("assets/spirv/ZPrepassOpaqueVert.spv")
-        .SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
-        .SetPolygonMode(VK_POLYGON_MODE_FILL)
-        .SetCullMode(VK_CULL_MODE_BACK_BIT, VK_FRONT_FACE_COUNTER_CLOCKWISE)
-        .RequestDynamicState(VK_DYNAMIC_STATE_CULL_MODE)
-        .OverrideDescriptor(0, mDynamicDS->DescriptorSetLayout())
-        .EnableDepthTest()
-        .SetDepthFormat(DepthStencilFormat)
-        .SetStencilFormat(DepthStencilFormat)
-        .SetMultisampling(mMultisample)
-        .Build(mCtx);
+    // clang-format off
+    mZPrepassOpaquePipeline.Rebuild(mShaderManager, {
+        .DebugName           = "MinimalPBROpaquePrepassPipeline",
+        .VertexSource        = ShaderSource{"ZPrepassOpaque.vert"},
+        .DepthFormat         = DepthStencilFormat,
+        .StencilFormat       = DepthStencilFormat,
+        .DepthTest           = true,
+        .SampleCount         = mMultisample,
+        .DynamicState        = {VK_DYNAMIC_STATE_CULL_MODE},
+        .DescriptorOverrides = {{0, mDynamicDS->DescriptorSetLayout()}},
+    });
 
-    GraphicsPipelineBuilder(mZPrepassAlphaPipeline)
-        .SetDebugName("MinimalPBRAlphaPrepassPipeline")
-        .SetShaderPathVertex("assets/spirv/ZPrepassAlphaVert.spv")
-        .SetShaderPathFragment("assets/spirv/ZPrepassAlphaFrag.spv")
-        .SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
-        .SetPolygonMode(VK_POLYGON_MODE_FILL)
-        .SetCullMode(VK_CULL_MODE_BACK_BIT, VK_FRONT_FACE_COUNTER_CLOCKWISE)
-        .RequestDynamicState(VK_DYNAMIC_STATE_CULL_MODE)
-        .RequestDynamicState(VK_DYNAMIC_STATE_ALPHA_TO_COVERAGE_ENABLE_EXT)
-        .OverrideDescriptor(0, mDynamicDS->DescriptorSetLayout())
-        .OverrideDescriptor(1, mMaterialDescriptorSetLayout)
-        .EnableDepthTest()
-        .SetDepthFormat(DepthStencilFormat)
-        .SetStencilFormat(DepthStencilFormat)
-        .SetMultisampling(mMultisample)
-        .Build(mCtx);
+    mZPrepassAlphaPipeline.Rebuild(mShaderManager, {
+        .DebugName           = "MinimalPBRAlphaPrepassPipeline",
+        .VertexSource        = ShaderSource{"ZPrepassAlpha.vert"},
+        .FragmentSource      = ShaderSource{"ZPrepassAlpha.frag"},
+        .DepthFormat         = DepthStencilFormat,
+        .StencilFormat       = DepthStencilFormat,
+        .DepthTest           = true,
+        .SampleCount         = mMultisample,
+        .DynamicState        = {
+            VK_DYNAMIC_STATE_CULL_MODE, 
+            VK_DYNAMIC_STATE_ALPHA_TO_COVERAGE_ENABLE_EXT
+        },
+        .DescriptorOverrides = {
+            {0, mDynamicDS->DescriptorSetLayout()}, 
+            {1, mMaterialDescriptorSetLayout}
+        },
+    });
 
-    GraphicsPipelineBuilder(mMainPipeline)
-        .SetDebugName("MinimalPBRMainPipeline")
-        .SetShaderPathVertex("assets/spirv/MinimalPBRVert.spv")
-        .SetShaderPathFragment("assets/spirv/MinimalPBRFrag.spv")
-        .SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
-        .SetPolygonMode(VK_POLYGON_MODE_FILL)
-        .SetCullMode(VK_CULL_MODE_BACK_BIT, VK_FRONT_FACE_COUNTER_CLOCKWISE)
-        .EnableBlending()
-        .RequestDynamicState(VK_DYNAMIC_STATE_CULL_MODE)
-        .RequestDynamicState(VK_DYNAMIC_STATE_DEPTH_COMPARE_OP)
-        .RequestDynamicState(VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT)
-        .RequestDynamicState(VK_DYNAMIC_STATE_ALPHA_TO_COVERAGE_ENABLE_EXT)
-        .SetColorFormat(RenderTargetFormat)
-        .OverrideDescriptor(0, mDynamicDS->DescriptorSetLayout())
-        .OverrideDescriptor(1, mEnvHandler->GetLightingDSLayout())
-        .OverrideDescriptor(2, mAuxDescriptorSetLayout)
-        .OverrideDescriptor(3, mMaterialDescriptorSetLayout)
-        .EnableDepthTest(GetMainCompareOp())
-        .SetDepthFormat(DepthStencilFormat)
-        .SetStencilFormat(DepthStencilFormat)
-        .SetMultisampling(mMultisample)
-        .Build(mCtx);
+    mMainPipeline.Rebuild(mShaderManager, {
+        .DebugName      = "MinimalPBRMainPipeline",
+        .VertexSource   = ShaderSource{"MinimalPBR.vert"},
+        .FragmentSource = ShaderSource{"MinimalPBR.frag"},
+        .ColorFormat    = RenderTargetFormat,
+        .DepthFormat    = DepthStencilFormat,
+        .StencilFormat  = DepthStencilFormat,
+        .DepthTest      = true,
+        .DepthCompareOp = GetMainCompareOp(),
+        .Blending       = true,
+        .SampleCount    = mMultisample,
+        .DynamicState   = {
+            VK_DYNAMIC_STATE_CULL_MODE,
+            VK_DYNAMIC_STATE_DEPTH_COMPARE_OP, 
+            VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT,
+            VK_DYNAMIC_STATE_ALPHA_TO_COVERAGE_ENABLE_EXT
+        },
+        .DescriptorOverrides = {
+            {0, mDynamicDS->DescriptorSetLayout()},
+            {1, mEnvHandler->GetLightingDSLayout()},
+            {2, mAuxDescriptorSetLayout},
+            {3, mMaterialDescriptorSetLayout}
+        }
+    });
 
     VkStencilOpState stencilWriteState{
         .failOp      = VK_STENCIL_OP_REPLACE,
@@ -307,22 +308,24 @@ void MinimalPbrRenderer::RebuildOwnPipelines()
         .reference   = 1,
     };
 
-    GraphicsPipelineBuilder(mStencilPipeline)
-        .SetDebugName("MinimalPBRStencilPipeline")
-        .SetShaderPathVertex("assets/spirv/outline/StencilVert.spv")
-        .SetShaderPathFragment("assets/spirv/outline/StencilFrag.spv")
-        .SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
-        .SetPolygonMode(VK_POLYGON_MODE_FILL)
-        .SetCullMode(VK_CULL_MODE_NONE, VK_FRONT_FACE_COUNTER_CLOCKWISE)
-        .EnableStencilTest(stencilWriteState, stencilWriteState)
-        .SetStencilFormat(DepthStencilFormat)
-        .EnableDepthTest(VK_COMPARE_OP_ALWAYS)
-        .SetDepthFormat(DepthStencilFormat)
-        .SetStencilFormat(DepthStencilFormat)
-        .OverrideDescriptor(0, mDynamicDS->DescriptorSetLayout())
-        .OverrideDescriptor(1, mMaterialDescriptorSetLayout)
-        .SetMultisampling(mMultisample)
-        .Build(mCtx);
+    mStencilPipeline.Rebuild(mShaderManager, {
+        .DebugName           = "MinimalPBRStencilPipeline",
+        .VertexSource        = ShaderSource{"outline/Stencil.vert"},
+        .FragmentSource      = ShaderSource{"outline/Stencil.frag"},
+        .CullMode            = VK_CULL_MODE_NONE,
+        .DepthFormat         = DepthStencilFormat,
+        .StencilFormat       = DepthStencilFormat,
+        .DepthTest           = true,
+        .DepthCompareOp      = VK_COMPARE_OP_ALWAYS,
+        .StencilTest         = true,
+        .StencilFront        = stencilWriteState,
+        .StencilBack         = stencilWriteState,
+        .SampleCount         = mMultisample,
+        .DescriptorOverrides = {
+            {0, mDynamicDS->DescriptorSetLayout()}, 
+            {1, mMaterialDescriptorSetLayout}
+        },
+    });
 
     VkStencilOpState stencilOutlineState{
         .failOp      = VK_STENCIL_OP_KEEP,
@@ -334,37 +337,40 @@ void MinimalPbrRenderer::RebuildOwnPipelines()
         .reference   = 1,
     };
 
-    GraphicsPipelineBuilder(mOutlinePipeline)
-        .SetDebugName("MinimalPBROutlinePipeline")
-        .SetShaderPathVertex("assets/spirv/outline/OutlineVert.spv")
-        .SetShaderPathFragment("assets/spirv/outline/OutlineFrag.spv")
-        .SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
-        .SetPolygonMode(VK_POLYGON_MODE_FILL)
-        .SetCullMode(VK_CULL_MODE_NONE, VK_FRONT_FACE_COUNTER_CLOCKWISE)
-        .SetColorFormat(RenderTargetFormat)
-        .EnableStencilTest(stencilOutlineState, stencilOutlineState)
-        .SetStencilFormat(DepthStencilFormat)
-        .EnableDepthTest(VK_COMPARE_OP_ALWAYS)
-        .SetDepthFormat(DepthStencilFormat)
-        .OverrideDescriptor(0, mDynamicDS->DescriptorSetLayout())
-        .OverrideDescriptor(1, mMaterialDescriptorSetLayout)
-        .SetMultisampling(mMultisample)
-        .Build(mCtx);
+    mOutlinePipeline.Rebuild(mShaderManager, {
+        .DebugName           = "MinimalPBROutlinePipeline",
+        .VertexSource        = ShaderSource{"outline/Outline.vert"},
+        .FragmentSource      = ShaderSource{"outline/Outline.frag"},
+        .CullMode            = VK_CULL_MODE_NONE,
+        .ColorFormat         = RenderTargetFormat,
+        .DepthFormat         = DepthStencilFormat,
+        .StencilFormat       = DepthStencilFormat,
+        .DepthTest           = true,
+        .DepthCompareOp      = VK_COMPARE_OP_ALWAYS,
+        .StencilTest         = true,
+        .StencilFront        = stencilOutlineState,
+        .StencilBack         = stencilOutlineState,
+        .SampleCount         = mMultisample,
+        .DescriptorOverrides = {
+            {0, mDynamicDS->DescriptorSetLayout()}, 
+            {1, mMaterialDescriptorSetLayout}
+        },
+    });
 
-    GraphicsPipelineBuilder(mObjectIdPipeline)
-        .SetDebugName("MinimalPBRObjectIdPipeline")
-        .SetShaderPathVertex("assets/spirv/outline/ObjectIdVert.spv")
-        .SetShaderPathFragment("assets/spirv/outline/ObjectIdFrag.spv")
-        .SetTopology(VK_PRIMITIVE_TOPOLOGY_TRIANGLE_LIST)
-        .SetPolygonMode(VK_POLYGON_MODE_FILL)
-        .SetCullMode(VK_CULL_MODE_BACK_BIT, VK_FRONT_FACE_COUNTER_CLOCKWISE)
-        .EnableDepthTest()
-        .RequestDynamicState(VK_DYNAMIC_STATE_CULL_MODE)
-        .SetColorFormat(PickingTargetFormat)
-        .SetDepthFormat(PickingDepthFormat)
-        .OverrideDescriptor(0, mDynamicDS->DescriptorSetLayout())
-        .OverrideDescriptor(1, mMaterialDescriptorSetLayout)
-        .Build(mCtx);
+    mObjectIdPipeline.Rebuild(mShaderManager, {
+        .DebugName           = "MinimalPBRObjectIdPipeline",
+        .VertexSource        = ShaderSource{"outline/ObjectId.vert"},
+        .FragmentSource      = ShaderSource{"outline/ObjectId.frag"},
+        .ColorFormat         = PickingTargetFormat,
+        .DepthFormat         = PickingDepthFormat,
+        .DepthTest           = true,
+        .DynamicState        = {VK_DYNAMIC_STATE_CULL_MODE},
+        .DescriptorOverrides = {
+            {0, mDynamicDS->DescriptorSetLayout()}, 
+            {1, mMaterialDescriptorSetLayout}
+        },
+    });
+    // clang-format on
 }
 
 void MinimalPbrRenderer::RebuildPipelines()
@@ -750,9 +756,9 @@ void MinimalPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
         };
 
         auto instanceCallback = [this](VkCommandBuffer cmd, Drawable &drawable, Instance &instance) {
-            // NOTE: Using pragma pack to keep push constant size consistent with one reflected from shaders.
-            // Equivalent fix would be to add padding to shader declarations.
-            #pragma pack(push, 4)
+// NOTE: Using pragma pack to keep push constant size consistent with one reflected from shaders.
+// Equivalent fix would be to add padding to shader declarations.
+#pragma pack(push, 4)
             struct PCData {
                 glm::mat4       Model;
                 VkDeviceAddress VertexBuffer;
@@ -760,7 +766,7 @@ void MinimalPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
                 glm::vec2       TexBoundExtent;
                 int32_t         AlphaToCoverage;
             };
-            #pragma pack(pop)
+#pragma pack(pop)
 
             // clang-format off
             mZPrepassAlphaPipeline.PushConstants(cmd, PCData{
@@ -1231,8 +1237,8 @@ void MinimalPbrRenderer::LoadImages(const Scene &scene)
 
     // Prune orphaned textures:
     std::erase_if(mTextures, [&](const auto &item) {
-        auto &key = item.first;
-        bool erase = scene.Images.count(key) == 0;
+        auto &key   = item.first;
+        bool  erase = scene.Images.count(key) == 0;
 
         return erase;
     });

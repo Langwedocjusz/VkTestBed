@@ -5,13 +5,15 @@
 #include "Frame.h"
 #include "Image.h"
 #include "Scene.h"
+#include "ShaderManager.h"
 
 #include "volk.h"
 
 class IRenderer {
   public:
-    IRenderer(VulkanContext &ctx, FrameInfo &info, Camera &camera)
+    IRenderer(VulkanContext &ctx, ShaderManager &manager, FrameInfo &info, Camera &camera)
         : mCtx(ctx)
+        , mShaderManager(manager)
         , mFrame(info)
         , mCamera(camera)
         , mMainDeletionQueue(ctx)
@@ -24,7 +26,7 @@ class IRenderer {
     virtual void OnImGui()                                                         = 0;
     virtual void OnRender([[maybe_unused]] std::optional<SceneKey> highlightedObj) = 0;
 
-    virtual Image &GetTargetImage()                      = 0;
+    virtual Image &GetTargetImage() = 0;
 
     virtual void RecreateSwapchainResources()                          = 0;
     virtual void RebuildPipelines()                                    = 0;
@@ -47,6 +49,7 @@ class IRenderer {
 
   protected:
     VulkanContext &mCtx;
+    ShaderManager &mShaderManager;
     FrameInfo     &mFrame;
     Camera        &mCamera;
 

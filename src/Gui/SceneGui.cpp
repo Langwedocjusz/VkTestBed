@@ -29,12 +29,12 @@ static ImGuizmo::OPERATION TranslateMode(GizmoMode mode)
 {
     switch (mode)
     {
-    case GizmoMode::Translate:
-        return ImGuizmo::OPERATION::TRANSLATE;
-    case GizmoMode::Rotate:
-        return ImGuizmo::OPERATION::ROTATE;
-    case GizmoMode::Scale:
-        return ImGuizmo::OPERATION::SCALE;
+        case GizmoMode::Translate:
+            return ImGuizmo::OPERATION::TRANSLATE;
+        case GizmoMode::Rotate:
+            return ImGuizmo::OPERATION::ROTATE;
+        case GizmoMode::Scale:
+            return ImGuizmo::OPERATION::SCALE;
     }
 
     std::unreachable();

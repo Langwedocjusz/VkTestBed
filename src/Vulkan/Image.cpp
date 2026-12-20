@@ -207,21 +207,21 @@ VkImageView Image::MakeView(const View2DInfo &info)
 
     switch (mType)
     {
-    case Single2D: {
-        viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
-        break;
-    }
-    case Array2D: {
-        viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
-        break;
-    }
-    case Cube: {
-        viewInfo.viewType = VK_IMAGE_VIEW_TYPE_CUBE;
-        break;
-    }
-    case None: {
-        vpanic("Trying to create view from unsupported image type!");
-    }
+        case Single2D: {
+            viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D;
+            break;
+        }
+        case Array2D: {
+            viewInfo.viewType = VK_IMAGE_VIEW_TYPE_2D_ARRAY;
+            break;
+        }
+        case Cube: {
+            viewInfo.viewType = VK_IMAGE_VIEW_TYPE_CUBE;
+            break;
+        }
+        case None: {
+            vpanic("Trying to create view from unsupported image type!");
+        }
     }
 
     VkImageView ret{};

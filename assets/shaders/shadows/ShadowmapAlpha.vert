@@ -14,18 +14,19 @@ layout(push_constant) uniform constants {
     VertexBuffer VertBuff;
     vec2         TexCenter;
     vec2         TexExtent;
-} PushConstants;
+    int          MaterialIdx;
+} uPushConstants;
 
 void main() {
-    Vertex vert = PushConstants.VertBuff.Vertices[gl_VertexIndex];
+    Vertex vert = uPushConstants.VertBuff.Vertices[gl_VertexIndex];
     
     vec3 position = GetPosition(vert);
     vec2 texcoord = GetTexCoord(vert);
 
-    texcoord *= PushConstants.TexExtent;
-    texcoord += PushConstants.TexCenter;
+    texcoord *= uPushConstants.TexExtent;
+    texcoord += uPushConstants.TexCenter;
 
     vOut.TexCoord = texcoord;
     
-    gl_Position = PushConstants.LightMVP * vec4(position, 1.0);
+    gl_Position = uPushConstants.LightMVP * vec4(position, 1.0);
 }

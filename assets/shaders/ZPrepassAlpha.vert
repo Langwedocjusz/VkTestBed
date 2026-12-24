@@ -20,6 +20,7 @@ layout(push_constant) uniform PushConstants {
     vec2         TexCenter;
     vec2         TexExtent;
     int          AlphaToCoverageEnabled;
+    int          MaterialIdx;
 } uPushConstants;
 
 void main() {

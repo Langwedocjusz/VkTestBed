@@ -16,7 +16,9 @@
 #include <bit>
 #include <cmath>
 
-EnvironmentHandler::EnvironmentHandler(VulkanContext &ctx, ShaderManager &manager, VkDescriptorPool staticPool, BackgroundInfo info)
+EnvironmentHandler::EnvironmentHandler(
+    VulkanContext &ctx, ShaderManager &manager, VkDescriptorPool staticPool, BackgroundInfo info
+)
     : mCtx(ctx)
     , mShaderManager(manager)
     , mStaticPool(staticPool)

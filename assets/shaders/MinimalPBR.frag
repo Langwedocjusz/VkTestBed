@@ -3,6 +3,7 @@
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_scalar_block_layout : require
 #extension GL_EXT_demote_to_helper_invocation : require
+#extension GL_EXT_nonuniform_qualifier : require
 
 #define USE_NORMAL_MAPPING
 #define NORMAL_MAPPING_SHADOWS
@@ -67,19 +68,40 @@ layout(set = 1, binding = 3) uniform sampler2D sIntegrationMap;
 layout(set = 2, binding = 0) uniform sampler2DArrayShadow sShadowMap;
 layout(set = 2, binding = 1) uniform sampler2D sAOMap;
 
-layout(set = 3, binding = 0) uniform sampler2D sAlbedoMap;
-layout(set = 3, binding = 1) uniform sampler2D sRougnessMap;
-layout(set = 3, binding = 2) uniform sampler2D sNormalMap;
+// Bindfull path:
+//layout(set = 3, binding = 0) uniform sampler2D sAlbedoMap;
+//layout(set = 3, binding = 1) uniform sampler2D sRougnessMap;
+//layout(set = 3, binding = 2) uniform sampler2D sNormalMap;
+//
+//layout(scalar, set = 3, binding = 3) uniform MaterialBlock {
+//    int   DoubleSided;
+//    int   AlphaMode;
+//    float AlphaCutoff;
+//    vec3  TranslucentColor;
+//} uMaterial;
 
-layout(scalar, set = 3, binding = 3) uniform MaterialBlock {
+// Bindless path:
+struct MaterialInfo{
+    int   IdxAlbedo;
+    int   IdxRoughness;
+    int   IdxNormal;
     int   DoubleSided;
-    int   AlphaMode;
     float AlphaCutoff;
-    vec3  TranslucentColor;
-} uMaterial;
+    int   AlphaMode;
+    uint  Pad[2];
+    vec4  TranslucentColor;
+};
+
+layout(std430, set = 3, binding = 0) readonly buffer MaterialBuffer {
+   MaterialInfo Materials[];
+};
+
+layout(set = 3, binding = 1) uniform sampler2D sTextures[];
 
 layout(push_constant) uniform PushConstants {
     mat4 Model;
+    uint Padding[6];
+    int  MaterialIdx;
 } uPushConstants;
 
 vec3 GetSkyLight(vec3 normal, vec3 view, vec3 diffuse, vec3 f0, float roughness)
@@ -129,8 +151,12 @@ float GeometricSpecularAA(float roughness, vec3 normal)
 
 void main()
 {
+    // TODO: Bad name, temporarily to make code below work the same.
+    MaterialInfo uMaterial = Materials[uPushConstants.MaterialIdx];
+
     //Sample albedo:
-    vec4 albedo = texture(sAlbedoMap, vInData.TexCoord);
+    //vec4 albedo = texture(sAlbedoMap, vInData.TexCoord);
+    vec4 albedo = texture(sTextures[nonuniformEXT(uMaterial.IdxAlbedo)], vInData.TexCoord);
 
     float alpha = 1.0;
 
@@ -216,7 +242,8 @@ void main()
     #endif
 
     //Sample roughness:
-    vec4 roughnesMetallic = texture(sRougnessMap, vInData.TexCoord);
+    //vec4 roughnesMetallic = texture(sRougnessMap, vInData.TexCoord);
+    vec4 roughnesMetallic = texture(sTextures[nonuniformEXT(uMaterial.IdxRoughness)], vInData.TexCoord);
 
     float roughness = roughnesMetallic.g;
     float metallic = roughnesMetallic.b;
@@ -237,7 +264,9 @@ void main()
 
     mat3 TBN = mat3(T,B,N);
 
-    vec3 texNormal = 2.0 * texture(sNormalMap, vInData.TexCoord).xyz - 1.0;
+    //vec3 texNormal = texture(sNormalMap, vInData.TexCoord).xyz;
+    vec3 texNormal = texture(sTextures[nonuniformEXT(uMaterial.IdxNormal)], vInData.TexCoord).xyz;
+    texNormal = 2.0 * texNormal - 1.0;
 
     vec3 normal = normalize(TBN * texNormal);
 
@@ -279,7 +308,7 @@ void main()
     if(uMaterial.DoubleSided == 1)
     {
         vec3 irradiance = SH_HemisphereConvolve(bIrradiance, -normal);
-        litColor += uDynamic.EnvironmentFactor * uMaterial.TranslucentColor * diffuse * irradiance;
+        litColor += uDynamic.EnvironmentFactor * uMaterial.TranslucentColor.rgb * diffuse * irradiance;
     }
     #endif
 
@@ -343,7 +372,8 @@ void main()
             if (length(uvlDir) > 0.005)
                 uvlDir = normalize(uvlDir);
 
-            vec2  textureSize = vec2(textureSize(sNormalMap, 0));
+            //vec2  textureSize = vec2(textureSize(sNormalMap, 0));
+            vec2  textureSize = vec2(textureSize(sTextures[nonuniformEXT(uMaterial.IdxNormal)], 0));
             float texelSize = 1.0 / max(textureSize.x, textureSize.y);
 
             float maxT = TEXEL_RAD * texelSize;
@@ -365,7 +395,8 @@ void main()
 
                 vec2 uv = uv0 + t * uvlDir;
 
-                vec3 n = 2.0 * texture(sNormalMap, uv).xyz - 1.0;
+                //vec3 n = 2.0 * texture(sNormalMap, uv).xyz - 1.0;
+                vec3 n = 2.0 * texture(sTextures[nonuniformEXT(uMaterial.IdxNormal)], uv).xyz - 1.0;
                 n *= -1.0;
 
                 float dH = dot(n.xy, uvlDir) * dt;
@@ -390,7 +421,7 @@ void main()
         {
             vec3 translucent = DiffuseBRDF(-normal, uEnv.LightDir, diffuse);
 
-            litColor += uMaterial.TranslucentColor * shadow * lcol * translucent;
+            litColor += uMaterial.TranslucentColor.rgb * shadow * lcol * translucent;
         }
         #endif
     }

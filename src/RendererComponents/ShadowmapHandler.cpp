@@ -145,27 +145,33 @@ void ShadowmapHandler::RebuildPipelines(const PipelineInfo &info)
     // it also makes peter panning worse, hence we are not using it
     // and relying instead on the bias heuristics to hide the acne.
 
-    mOpaquePipeline.Rebuild(mShaderManager, {
-        .DebugName    = "ShadowmapOpaquePipeline",
-        .VertexSource = ShaderSource{"shadows/ShadowmapAlpha.vert"},
-        .CullMode     = VK_CULL_MODE_BACK_BIT,
-        .FrontFace    = VK_FRONT_FACE_CLOCKWISE,
-        .DepthFormat  = ShadowmapFormat,
-        .DepthTest    = true,
-        .DynamicState = {VK_DYNAMIC_STATE_CULL_MODE},
-    });
+    mOpaquePipeline.Rebuild(
+        mShaderManager,
+        {
+            .DebugName    = "ShadowmapOpaquePipeline",
+            .VertexSource = ShaderSource{"shadows/ShadowmapAlpha.vert"},
+            .CullMode     = VK_CULL_MODE_BACK_BIT,
+            .FrontFace    = VK_FRONT_FACE_CLOCKWISE,
+            .DepthFormat  = ShadowmapFormat,
+            .DepthTest    = true,
+            .DynamicState = {VK_DYNAMIC_STATE_CULL_MODE},
+        }
+    );
 
-    mAlphaPipeline.Rebuild(mShaderManager, {
-        .DebugName      = "ShadowmapAlphaPipeline",
-        .VertexSource   = ShaderSource{"shadows/ShadowmapAlpha.vert"},
-        .FragmentSource = ShaderSource{"shadows/ShadowmapAlpha.frag"},
-        .CullMode       = VK_CULL_MODE_BACK_BIT,
-        .FrontFace      = VK_FRONT_FACE_CLOCKWISE,
-        .DepthFormat    = ShadowmapFormat,
-        .DepthTest      = true,
-        .DynamicState   = {VK_DYNAMIC_STATE_CULL_MODE},
-        .DescriptorOverrides = {{0, info.MaterialDSLayout}},
-    });
+    mAlphaPipeline.Rebuild(
+        mShaderManager,
+        {
+            .DebugName           = "ShadowmapAlphaPipeline",
+            .VertexSource        = ShaderSource{"shadows/ShadowmapAlpha.vert"},
+            .FragmentSource      = ShaderSource{"shadows/ShadowmapAlpha.frag"},
+            .CullMode            = VK_CULL_MODE_BACK_BIT,
+            .FrontFace           = VK_FRONT_FACE_CLOCKWISE,
+            .DepthFormat         = ShadowmapFormat,
+            .DepthTest           = true,
+            .DynamicState        = {VK_DYNAMIC_STATE_CULL_MODE},
+            .DescriptorOverrides = {{0, info.MaterialDSLayout}},
+        }
+    );
 
     auto debugInput = VertexInputInfo{
         .Layout    = mDebugGeometryLayout.VertexLayout,
@@ -173,20 +179,23 @@ void ShadowmapHandler::RebuildPipelines(const PipelineInfo &info)
         .InputRate = VK_VERTEX_INPUT_RATE_VERTEX,
     };
 
-    mDebugPipeline.Rebuild(mShaderManager, {
-        .DebugName      = "ShadowmapDebugPipeline",
-        .VertexSource   = ShaderSource{"shadows/ShadowDebug.vert"},
-        .FragmentSource = ShaderSource{"shadows/ShadowDebug.frag"},
-        .VertexInput    = debugInput,
-        .CullMode       = VK_CULL_MODE_NONE,
-        .FrontFace      = VK_FRONT_FACE_CLOCKWISE,
-        .ColorFormat    = info.ColorFormat,
-        .DepthFormat    = info.DepthFormat,
-        .StencilFormat  = info.DepthFormat,
-        .DepthTest      = true,
-        .Blending       = true,
-        .SampleCount    = info.CurrentMultisampling,
-    });
+    mDebugPipeline.Rebuild(
+        mShaderManager,
+        {
+            .DebugName      = "ShadowmapDebugPipeline",
+            .VertexSource   = ShaderSource{"shadows/ShadowDebug.vert"},
+            .FragmentSource = ShaderSource{"shadows/ShadowDebug.frag"},
+            .VertexInput    = debugInput,
+            .CullMode       = VK_CULL_MODE_NONE,
+            .FrontFace      = VK_FRONT_FACE_CLOCKWISE,
+            .ColorFormat    = info.ColorFormat,
+            .DepthFormat    = info.DepthFormat,
+            .StencilFormat  = info.DepthFormat,
+            .DepthTest      = true,
+            .Blending       = true,
+            .SampleCount    = info.CurrentMultisampling,
+        }
+    );
 }
 
 Frustum ShadowmapHandler::ScaleCameraFrustum(Frustum camFrustum, float distNear, float distFar) const

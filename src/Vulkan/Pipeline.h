@@ -159,4 +159,3 @@ class ComputePipeline {
     int32_t                              mGeneration   = 0;
     bool                                 mFirstRebuild = true;
 };
-

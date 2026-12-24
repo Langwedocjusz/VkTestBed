@@ -667,6 +667,7 @@ void MinimalPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
                 .VertexBuffer   = drawable.VertexAddress,
                 .TexBoundCenter = drawable.TexBoundsCenter,
                 .TexBoundExtent = drawable.TexBoundsExtent,
+                .MaterialIdx    = 0,
             };
 
             mShadowmapHandler->PushConstantOpaque(cmd, data);
@@ -687,6 +688,7 @@ void MinimalPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
                 .VertexBuffer   = drawable.VertexAddress,
                 .TexBoundCenter = drawable.TexBoundsCenter,
                 .TexBoundExtent = drawable.TexBoundsExtent,
+                .MaterialIdx    = 0,
             };
 
             mShadowmapHandler->PushConstantAlpha(cmd, data);

@@ -1,33 +1,49 @@
 #version 450
 
 #extension GL_EXT_scalar_block_layout : require
+#extension GL_EXT_nonuniform_qualifier : require
 
 layout(location = 0) in VertexData {
     vec2 TexCoord;
 } vInData;
 
-//layout(location = 0) out uvec4 outColor;
 layout(location = 0) out uvec4 vOutColor;
 
-layout(set = 1, binding = 0) uniform sampler2D sAlbedoMap;
+// Bindfull path:
+//layout(set = 1, binding = 0) uniform sampler2D sAlbedoMap;
+//
+//layout(scalar, set = 1, binding = 3) uniform MaterialBlock {
+//    int   DoubleSided;
+//    int   AlphaMode;
+//    float AlphaCutoff;
+//    vec3  TranslucentColor;
+//} uMaterial;
 
-layout(scalar, set = 1, binding = 3) uniform MaterialBlock {
+// Bindless path:
+struct MaterialInfo{
+    int   IdxAlbedo;
+    int   IdxRoughness;
+    int   IdxNormal;
     int   DoubleSided;
-    int   AlphaMode;
     float AlphaCutoff;
-    vec3  TranslucentColor;
-} uMaterial;
+    int   AlphaMode;
+    uint  Pad[2];
+    vec4  TranslucentColor;
+};
+
+layout(std430, set = 1, binding = 0) readonly buffer MaterialBuffer {
+   MaterialInfo Materials[];
+};
+
+layout(set = 1, binding = 1) uniform sampler2D sTextures[];
 
 layout(push_constant) uniform PushConstants {
     mat4 MVP;
-    // For proper alignment of ObjectId without declaring
-    // buffer extension etc in the fragment shader:
-    uint DeviceAddress1;
-    uint DeviceAddress2;
+    uint DeviceAddress[2];
     vec2 TexCenter;
     vec2 TexExtent;
     uint ObjectId;
-    uint _Pad; // glm::mat4 enforces striter alignment...
+    int  MaterialIdx;
 } uPushConstants;
 
 // Matches enum definitions from cpp:
@@ -36,8 +52,12 @@ layout(push_constant) uniform PushConstants {
 
 void main()
 {
+    // TODO: Bad name, temporarily to make code below work the same.
+    MaterialInfo uMaterial = Materials[uPushConstants.MaterialIdx];
+
     //Sample albedo:
-    vec4 albedo = texture(sAlbedoMap, vInData.TexCoord);
+    //vec4 albedo = texture(sAlbedoMap, vInData.TexCoord);
+    vec4 albedo = texture(sTextures[nonuniformEXT(uMaterial.IdxAlbedo)], vInData.TexCoord);
 
     // Handle 'mask' mode by discarding fragments
     // below the alpha cutoff:

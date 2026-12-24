@@ -100,7 +100,7 @@ RenderContext::RenderContext(VulkanContext &ctx, ImGuiBackend &backend, ShaderMa
     }
 
     // Create the renderer and its swapchain resources:
-    mRenderer = mFactory.MakeRenderer(RendererType::MinimalPBR);
+    mRenderer = mFactory.MakeRenderer(RendererType::BindlessPBR);
     mRenderer->RecreateSwapchainResources();
 }
 

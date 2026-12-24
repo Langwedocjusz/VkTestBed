@@ -180,6 +180,8 @@ target_sources(${PROJECT_NAME}
         src/RendererComponents/PostProcessor.cpp
         src/RendererComponents/ShadowmapHandler.h
         src/RendererComponents/ShadowmapHandler.cpp
+        src/Renderers/BindlessPBR.h
+        src/Renderers/BindlessPBR.cpp
         src/Renderers/HelloRenderer.h
         src/Renderers/HelloRenderer.cpp
         src/Renderers/Minimal3D.h

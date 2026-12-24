@@ -168,7 +168,7 @@ Path ShaderManager::GetDstPath(const Path &src)
     auto parentPath    = src.Parent();
     auto relParentPath = parentPath.Relative(mSourceDir);
 
-    std::string filename  = src.Filename() + ".spv";
+    std::string filename = src.Filename() + ".spv";
 
     return mBytecodeDir / relParentPath / filename;
 }

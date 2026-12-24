@@ -50,17 +50,24 @@ VulkanContext::VulkanContext(SystemWindow &window)
     //.add_desired_extension("VK_KHR_imageless_framebuffer");
 
     VkPhysicalDeviceFeatures features{};
-    features.samplerAnisotropy = true;
-    features.shaderInt16       = true;
+    features.samplerAnisotropy                      = true;
+    features.shaderInt16                            = true;
+    features.shaderSampledImageArrayDynamicIndexing = true;
 
     VkPhysicalDeviceVulkan11Features features11{};
     features11.storageBuffer16BitAccess = true;
 
     VkPhysicalDeviceVulkan12Features features12{};
-    features12.scalarBlockLayout   = true;
-    features12.descriptorIndexing  = true;
-    features12.bufferDeviceAddress = true;
-    features12.timelineSemaphore   = true;
+    features12.scalarBlockLayout                            = true;
+    features12.descriptorIndexing                           = true;
+    features12.bufferDeviceAddress                          = true;
+    features12.timelineSemaphore                            = true;
+    features12.runtimeDescriptorArray                       = true;
+    features12.shaderSampledImageArrayNonUniformIndexing    = true;
+    features12.descriptorBindingSampledImageUpdateAfterBind = true;
+    features12.descriptorBindingUpdateUnusedWhilePending    = true;
+    features12.descriptorBindingPartiallyBound              = true;
+    features12.descriptorBindingVariableDescriptorCount     = true;
 
     VkPhysicalDeviceVulkan13Features features13{};
     features13.dynamicRendering               = true;

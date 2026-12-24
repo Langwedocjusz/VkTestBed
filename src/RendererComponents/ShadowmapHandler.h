@@ -61,12 +61,15 @@ class ShadowmapHandler {
     // device address of the vertex buffer (vertex pulling mode),
     // and texture bounds of the given material, needed for
     // alpha testing.
+    #pragma pack(push, 4)
     struct PCData {
         glm::mat4       LightMVP;
         VkDeviceAddress VertexBuffer;
         glm::vec2       TexBoundCenter;
         glm::vec2       TexBoundExtent;
+        int32_t         MaterialIdx;
     };
+    #pragma pack(pop)
 
     // This variant is for fully opaque geometry:
     void PushConstantOpaque(VkCommandBuffer cmd, PCData &data);

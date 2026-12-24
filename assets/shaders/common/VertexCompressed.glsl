@@ -10,7 +10,7 @@ struct Vertex{
     uint16_t Tangent;
 };
 
-layout(buffer_reference, std430) readonly buffer VertexBuffer{ 
+layout(buffer_reference, std430) readonly buffer VertexBuffer{
 	Vertex Vertices[];
 };
 

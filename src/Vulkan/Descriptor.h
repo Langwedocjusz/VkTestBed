@@ -15,18 +15,20 @@ class DescriptorSetLayoutBuilder {
 
     DescriptorSetLayoutBuilder &AddUniformBuffer(uint32_t binding, uint32_t stages, uint32_t count = 1);
     DescriptorSetLayoutBuilder &AddStorageBuffer(uint32_t binding, uint32_t stages, uint32_t count = 1);
-    DescriptorSetLayoutBuilder &AddCombinedSampler(uint32_t binding, uint32_t stages, uint32_t count = 1);
+    DescriptorSetLayoutBuilder &AddCombinedSampler(uint32_t binding, uint32_t stages, uint32_t count = 1, bool bindless = false);
     DescriptorSetLayoutBuilder &AddStorageImage(uint32_t binding, uint32_t stages, uint32_t count = 1);
 
     VkDescriptorSetLayout Build(VulkanContext &ctx);
     VkDescriptorSetLayout Build(VulkanContext &ctx, DeletionQueue &queue);
 
   private:
-    DescriptorSetLayoutBuilder &AddBinding(uint32_t binding, VkDescriptorType type, uint32_t stages, uint32_t count);
+    void AddBinding(uint32_t binding, VkDescriptorType type, uint32_t stages, uint32_t count);
+    void AddBindingFlags(bool bindless);
 
   private:
-    std::vector<VkDescriptorSetLayoutBinding> mBindings;
     std::string                               mDebugName;
+    std::vector<VkDescriptorSetLayoutBinding> mBindings;
+    std::vector<VkDescriptorBindingFlags>     mBindingFlags;
 };
 
 namespace Descriptor
@@ -40,16 +42,26 @@ struct PoolCounts {
 };
 
 VkDescriptorSetLayout BuildLayout(
-    VulkanContext &ctx, const std::vector<VkDescriptorSetLayoutBinding> &bindings, const std::string &name
+    VulkanContext                                &ctx,
+    std::span<const VkDescriptorSetLayoutBinding> bindings,
+    const std::string                            &name,
+    VkDescriptorSetLayoutCreateFlags              flags = 0,
+    void                                         *pNext = nullptr
 );
 
-VkDescriptorPool InitPool(VulkanContext &ctx, PoolCounts counts);
-VkDescriptorPool InitPool(VulkanContext &ctx, PoolCounts counts, DeletionQueue &deletionQueue);
+VkDescriptorPool InitPool(VulkanContext &ctx, PoolCounts counts, VkDescriptorPoolCreateFlags flags = 0);
+VkDescriptorPool InitPool(
+    VulkanContext &ctx, PoolCounts counts, DeletionQueue &deletionQueue, VkDescriptorPoolCreateFlags flags = 0
+);
 
-VkDescriptorSet              Allocate(VulkanContext &ctx, VkDescriptorPool pool, VkDescriptorSetLayout &layout);
+VkDescriptorSet Allocate(
+    VulkanContext &ctx, VkDescriptorPool pool, VkDescriptorSetLayout &layout, void *pNext = nullptr
+);
 std::vector<VkDescriptorSet> Allocate(
-    VulkanContext &ctx, VkDescriptorPool pool, std::span<VkDescriptorSetLayout> layouts
+    VulkanContext &ctx, VkDescriptorPool pool, std::span<VkDescriptorSetLayout> layouts, void *pNext = nullptr
 );
+
+VkDescriptorSet AllocateBindless(VulkanContext &ctx, VkDescriptorPool pool, VkDescriptorSetLayout &layout, uint32_t variableCount);
 
 namespace Write
 {
@@ -96,6 +108,7 @@ using WriteData =
 struct WriteInfo {
     uint32_t  Binding;
     WriteData Data;
+    uint32_t  Offset = 0;
 };
 
 void Update(VulkanContext &ctx, VkDescriptorSet set, std::initializer_list<WriteInfo> writeInfos);

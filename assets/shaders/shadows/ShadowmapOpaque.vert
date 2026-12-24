@@ -10,6 +10,7 @@ layout(push_constant) uniform PushConstants {
     VertexBuffer VertBuff;
     vec2         TexCenter;
     vec2         TexExtent;
+    int          MaterialIdx;
 } uPushConstants;
 
 void main() {

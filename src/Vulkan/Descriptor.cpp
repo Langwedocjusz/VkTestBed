@@ -20,13 +20,18 @@ static std::vector<VkDescriptorPoolSize> GetRawPoolSizes(Descriptor::PoolCounts 
     // sieve the values:
 
     if (counts.StorageImage > 0)
-        ret.push_back({VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, counts.StorageImage});
+        ret.push_back({.type = VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, .descriptorCount = counts.StorageImage});
+
     if (counts.CombinedImageSampler > 0)
-        ret.push_back({VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, counts.CombinedImageSampler});
+        ret.push_back(
+            {.type = VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, .descriptorCount = counts.CombinedImageSampler}
+        );
+
     if (counts.UniformBuffer > 0)
-        ret.push_back({VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, counts.UniformBuffer});
+        ret.push_back({.type = VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, .descriptorCount = counts.UniformBuffer});
+
     if (counts.StorageBuffer > 0)
-        ret.push_back({VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, counts.StorageBuffer});
+        ret.push_back({.type = VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, .descriptorCount = counts.StorageBuffer});
 
     return ret;
 }
@@ -38,7 +43,7 @@ DescriptorSetLayoutBuilder::DescriptorSetLayoutBuilder(std::string_view debugNam
 {
 }
 
-DescriptorSetLayoutBuilder &DescriptorSetLayoutBuilder::AddBinding(
+void DescriptorSetLayoutBuilder::AddBinding(
     uint32_t binding, VkDescriptorType type, uint32_t stages, uint32_t count
 )
 {
@@ -52,46 +57,83 @@ DescriptorSetLayoutBuilder &DescriptorSetLayoutBuilder::AddBinding(
     layoutBinding.pImmutableSamplers = nullptr;
 
     mBindings.push_back(layoutBinding);
+}
 
-    return *this;
+void DescriptorSetLayoutBuilder::AddBindingFlags(bool bindless)
+{
+    VkDescriptorBindingFlags flags = 0;
+
+    if (bindless)
+    {
+        flags |= VK_DESCRIPTOR_BINDING_VARIABLE_DESCRIPTOR_COUNT_BIT;
+        flags |= VK_DESCRIPTOR_BINDING_PARTIALLY_BOUND_BIT;
+        flags |= VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT;
+        flags |= VK_DESCRIPTOR_BINDING_UPDATE_UNUSED_WHILE_PENDING_BIT;
+    }
+
+    mBindingFlags.push_back(flags);
 }
 
 DescriptorSetLayoutBuilder &DescriptorSetLayoutBuilder::AddUniformBuffer(
     uint32_t binding, uint32_t stages, uint32_t count
 )
 {
-    return AddBinding(binding, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, stages, count);
+    AddBinding(binding, VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER, stages, count);
+    AddBindingFlags(false);
+    return *this;
 }
 
 DescriptorSetLayoutBuilder &DescriptorSetLayoutBuilder::AddStorageBuffer(
     uint32_t binding, uint32_t stages, uint32_t count
 )
 {
-    return AddBinding(binding, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, stages, count);
+    AddBinding(binding, VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, stages, count);
+    AddBindingFlags(false);
+    return *this;
 }
 
 DescriptorSetLayoutBuilder &DescriptorSetLayoutBuilder::AddCombinedSampler(
-    uint32_t binding, uint32_t stages, uint32_t count
+    uint32_t binding, uint32_t stages, uint32_t count, bool bindless
 )
 {
-    return AddBinding(binding, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, stages, count);
+    AddBinding(binding, VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER, stages, count);
+    AddBindingFlags(bindless);
+    return *this;
 }
 
 DescriptorSetLayoutBuilder &DescriptorSetLayoutBuilder::AddStorageImage(
     uint32_t binding, uint32_t stages, uint32_t count
 )
 {
-    return AddBinding(binding, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, stages, count);
+    AddBinding(binding, VK_DESCRIPTOR_TYPE_STORAGE_IMAGE, stages, count);
+    AddBindingFlags(false);
+    return *this;
 }
 
 VkDescriptorSetLayout DescriptorSetLayoutBuilder::Build(VulkanContext &ctx)
 {
-    return Descriptor::BuildLayout(ctx, mBindings, mDebugName);
+    VkDescriptorSetLayoutBindingFlagsCreateInfo bindingFlags{};
+    bindingFlags.sType         = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_BINDING_FLAGS_CREATE_INFO;
+    bindingFlags.bindingCount  = static_cast<uint32_t>(mBindingFlags.size());
+    bindingFlags.pBindingFlags = mBindingFlags.data();
+
+    VkDescriptorSetLayoutCreateFlags flags = 0;
+
+    for (auto flag : mBindingFlags)
+    {
+        if (flag & VK_DESCRIPTOR_BINDING_UPDATE_AFTER_BIND_BIT)
+        {
+            flags |= VK_DESCRIPTOR_SET_LAYOUT_CREATE_UPDATE_AFTER_BIND_POOL_BIT;
+            break;
+        }
+    }
+
+    return Descriptor::BuildLayout(ctx, mBindings, mDebugName, flags, &bindingFlags);
 }
 
 VkDescriptorSetLayout DescriptorSetLayoutBuilder::Build(VulkanContext &ctx, DeletionQueue &queue)
 {
-    const auto layout = Descriptor::BuildLayout(ctx, mBindings, mDebugName);
+    const auto layout = Build(ctx);
     queue.push_back(layout);
 
     return layout;
@@ -100,7 +142,11 @@ VkDescriptorSetLayout DescriptorSetLayoutBuilder::Build(VulkanContext &ctx, Dele
 // === General Descriptor Utilities Implementation: ===============================================
 
 VkDescriptorSetLayout Descriptor::BuildLayout(
-    VulkanContext &ctx, const std::vector<VkDescriptorSetLayoutBinding> &bindings, const std::string &name
+    VulkanContext                                &ctx,
+    std::span<const VkDescriptorSetLayoutBinding> bindings,
+    const std::string                            &name,
+    VkDescriptorSetLayoutCreateFlags              flags,
+    void                                         *pNext
 )
 {
     VkDescriptorSetLayout layout{};
@@ -109,6 +155,8 @@ VkDescriptorSetLayout Descriptor::BuildLayout(
     layoutInfo.sType        = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_LAYOUT_CREATE_INFO;
     layoutInfo.bindingCount = static_cast<uint32_t>(bindings.size());
     layoutInfo.pBindings    = bindings.data();
+    layoutInfo.flags        = flags;
+    layoutInfo.pNext        = pNext;
 
     auto ret = vkCreateDescriptorSetLayout(ctx.Device, &layoutInfo, nullptr, &layout);
 
@@ -119,7 +167,7 @@ VkDescriptorSetLayout Descriptor::BuildLayout(
     return layout;
 }
 
-VkDescriptorPool Descriptor::InitPool(VulkanContext &ctx, PoolCounts counts)
+VkDescriptorPool Descriptor::InitPool(VulkanContext &ctx, PoolCounts counts, VkDescriptorPoolCreateFlags flags)
 {
     VkDescriptorPool pool{};
 
@@ -130,6 +178,7 @@ VkDescriptorPool Descriptor::InitPool(VulkanContext &ctx, PoolCounts counts)
     poolInfo.maxSets       = counts.DescriptorSet;
     poolInfo.poolSizeCount = static_cast<uint32_t>(poolSizes.size());
     poolInfo.pPoolSizes    = poolSizes.data();
+    poolInfo.flags         = flags;
 
     auto ret = vkCreateDescriptorPool(ctx.Device, &poolInfo, nullptr, &pool);
 
@@ -138,14 +187,18 @@ VkDescriptorPool Descriptor::InitPool(VulkanContext &ctx, PoolCounts counts)
     return pool;
 }
 
-VkDescriptorPool Descriptor::InitPool(VulkanContext &ctx, PoolCounts counts, DeletionQueue &deletionQueue)
+VkDescriptorPool Descriptor::InitPool(
+    VulkanContext &ctx, PoolCounts counts, DeletionQueue &deletionQueue, VkDescriptorPoolCreateFlags flags
+)
 {
-    VkDescriptorPool pool = InitPool(ctx, counts);
+    VkDescriptorPool pool = InitPool(ctx, counts, flags);
     deletionQueue.push_back(pool);
     return pool;
 }
 
-VkDescriptorSet Descriptor::Allocate(VulkanContext &ctx, VkDescriptorPool pool, VkDescriptorSetLayout &layout)
+VkDescriptorSet Descriptor::Allocate(
+    VulkanContext &ctx, VkDescriptorPool pool, VkDescriptorSetLayout &layout, void *pNext
+)
 {
     VkDescriptorSet descriptorSet{};
 
@@ -154,6 +207,7 @@ VkDescriptorSet Descriptor::Allocate(VulkanContext &ctx, VkDescriptorPool pool, 
     allocInfo.descriptorPool     = pool;
     allocInfo.descriptorSetCount = 1;
     allocInfo.pSetLayouts        = &layout;
+    allocInfo.pNext              = pNext;
 
     auto ret = vkAllocateDescriptorSets(ctx.Device, &allocInfo, &descriptorSet);
 
@@ -163,7 +217,7 @@ VkDescriptorSet Descriptor::Allocate(VulkanContext &ctx, VkDescriptorPool pool, 
 }
 
 std::vector<VkDescriptorSet> Descriptor::Allocate(
-    VulkanContext &ctx, VkDescriptorPool pool, std::span<VkDescriptorSetLayout> layouts
+    VulkanContext &ctx, VkDescriptorPool pool, std::span<VkDescriptorSetLayout> layouts, void *pNext
 )
 {
     std::vector<VkDescriptorSet> descriptorSets(layouts.size());
@@ -173,12 +227,23 @@ std::vector<VkDescriptorSet> Descriptor::Allocate(
     allocInfo.descriptorPool     = pool;
     allocInfo.descriptorSetCount = static_cast<uint32_t>(layouts.size());
     allocInfo.pSetLayouts        = layouts.data();
+    allocInfo.pNext              = pNext;
 
     auto ret = vkAllocateDescriptorSets(ctx.Device, &allocInfo, descriptorSets.data());
 
     vassert(ret == VK_SUCCESS, "Failed to allocate descriptor sets!");
 
     return descriptorSets;
+}
+
+VkDescriptorSet Descriptor::AllocateBindless(VulkanContext &ctx, VkDescriptorPool pool, VkDescriptorSetLayout &layout, uint32_t variableCount)
+{
+    VkDescriptorSetVariableDescriptorCountAllocateInfoEXT variableInfo{};
+    variableInfo.sType              = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_VARIABLE_DESCRIPTOR_COUNT_ALLOCATE_INFO_EXT;
+    variableInfo.descriptorSetCount = 1;
+    variableInfo.pDescriptorCounts  = &variableCount;
+
+    return Allocate(ctx, pool, layout, &variableInfo);
 }
 
 void Descriptor::Update(VulkanContext &ctx, VkDescriptorSet set, std::initializer_list<WriteInfo> writeInfos)
@@ -215,7 +280,7 @@ void Descriptor::Update(VulkanContext &ctx, VkDescriptorSet set, std::initialize
         write.sType           = VK_STRUCTURE_TYPE_WRITE_DESCRIPTOR_SET;
         write.dstSet          = set;
         write.dstBinding      = info.Binding;
-        write.dstArrayElement = 0;
+        write.dstArrayElement = info.Offset;
 
         std::visit(
             overloaded{

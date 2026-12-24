@@ -9,13 +9,13 @@ enum class RendererType
     Hello,
     Minimal3D,
     MinimalPBR,
-    // TODO: BindlessPBR,
+    BindlessPBR,
 };
 
 class RendererFactory {
   public:
     RendererFactory(VulkanContext &ctx, ShaderManager &manager, FrameInfo &info, Camera &camera);
-    
+
     std::unique_ptr<IRenderer> MakeRenderer(RendererType type);
 
   private:

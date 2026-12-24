@@ -169,7 +169,8 @@ void GraphicsPipeline::Rebuild(ShaderManager &shaderManager, GraphicPipelineConf
         {
             bool ok = AppendBindingInfo(currentInfo.DescriptorBindings, bindingInfo, VK_SHADER_STAGE_VERTEX_BIT);
 
-            if (!ok) {
+            if (!ok)
+            {
                 std::cerr << "Inconsistent binding information in pipeline " << newCfg.DebugName << '\n';
             }
         }
@@ -192,7 +193,8 @@ void GraphicsPipeline::Rebuild(ShaderManager &shaderManager, GraphicPipelineConf
         {
             bool ok = AppendBindingInfo(currentInfo.DescriptorBindings, bindingInfo, VK_SHADER_STAGE_FRAGMENT_BIT);
 
-            if (!ok) {
+            if (!ok)
+            {
                 std::cerr << "Inconsistent binding information in pipeline " << newCfg.DebugName << '\n';
             }
         }
@@ -398,7 +400,7 @@ void GraphicsPipeline::Rebuild(ShaderManager &shaderManager, GraphicPipelineConf
             colorBlendAttachment.blendEnable = VK_TRUE;
 
             colorBlendAttachment.colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT |
-                                                   VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
+                                                  VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
 
             colorBlendAttachment.colorBlendOp        = VK_BLEND_OP_ADD;
             colorBlendAttachment.srcColorBlendFactor = VK_BLEND_FACTOR_SRC_ALPHA;
@@ -633,7 +635,8 @@ void ComputePipeline::Rebuild(ShaderManager &shaderManager, ComputePipelineConfi
         {
             bool ok = AppendBindingInfo(currentInfo.DescriptorBindings, bindingInfo, VK_SHADER_STAGE_COMPUTE_BIT);
 
-            if (!ok) {
+            if (!ok)
+            {
                 std::cerr << "Inconsistent binding information in pipeline " << newCfg.DebugName << '\n';
             }
         }
@@ -774,7 +777,7 @@ static bool AppendBindingInfo(
     {
         auto &binding = *it;
 
-        bool typeMatches = binding.descriptorType == info.Type;
+        bool typeMatches  = binding.descriptorType == info.Type;
         bool countMatches = binding.descriptorCount == info.Count;
 
         if (!typeMatches || !countMatches)

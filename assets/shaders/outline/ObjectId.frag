@@ -39,9 +39,7 @@ layout(set = 1, binding = 1) uniform sampler2D sTextures[];
 
 layout(push_constant) uniform PushConstants {
     mat4 MVP;
-    uint DeviceAddress[2];
-    vec2 TexCenter;
-    vec2 TexExtent;
+    uint VertBuff[2];
     uint ObjectId;
     int  MaterialIdx;
 } uPushConstants;

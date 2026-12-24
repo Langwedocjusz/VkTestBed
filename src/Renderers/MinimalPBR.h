@@ -87,8 +87,6 @@ class MinimalPbrRenderer final : public IRenderer {
         uint32_t              IndexCount;
         VkDeviceAddress       VertexAddress;
         AABB                  Bbox;
-        glm::vec2             TexBoundsCenter = glm::vec2(0.5f);
-        glm::vec2             TexBoundsExtent = glm::vec2(0.5f);
         SceneKey              MaterialKey     = 0;
         std::vector<Instance> Instances;
     };

@@ -38,7 +38,7 @@ layout(set = 0, binding = 1) uniform sampler2D sTextures[];
 
 layout(push_constant) uniform constants {
     mat4 MVP;
-    uint Padding[6];
+    uint VertBuff[2];
     int  MaterialIdx;
 } uPushConstants;
 

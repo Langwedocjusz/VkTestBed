@@ -11,6 +11,8 @@ struct Vertex{
 };
 
 layout(buffer_reference, std430) readonly buffer VertexBuffer{
+    vec2   TexCenter;
+    vec2   TexExtent;
 	Vertex Vertices[];
 };
 

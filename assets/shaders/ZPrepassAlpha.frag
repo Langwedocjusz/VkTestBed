@@ -42,7 +42,7 @@ layout(set = 1, binding = 1) uniform sampler2D sTextures[];
 
 layout(push_constant) uniform PushConstants {
     mat4 Transform;
-    uint Padding[6];
+    uint VertBuff[2];
     int  AlphaToCoverageEnabled;
     int  MaterialIdx;
 } uPushConstants;

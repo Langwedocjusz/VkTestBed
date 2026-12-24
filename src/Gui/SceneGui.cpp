@@ -446,10 +446,6 @@ void SceneGui::MeshesTab()
                         ImGui::EndPopup();
                     }
 
-                    // Auxiliary material info:
-                    ImGui::Text("TexBound Center: %f, %f", prim.TexCoordCenter.x, prim.TexCoordCenter.y);
-                    ImGui::Text("TexBound Extent: %f, %f", prim.TexCoordExtent.x, prim.TexCoordExtent.y);
-
                     // TODO: adding new materials
                     ImGui::TreePop();
                 }

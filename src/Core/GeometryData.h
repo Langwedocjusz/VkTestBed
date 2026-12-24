@@ -46,17 +46,18 @@ struct GeometryData {
 /// Geometry specification, i.e. minimal information to correctly
 /// allocate opaque memory buffers for vertex and index data.
 struct GeometrySpec {
-    size_t VertCount     = 0;
-    size_t VertBuffSize  = 0;
-    size_t VertAlignment = 4;
-    size_t IdxCount      = 0;
-    size_t IdxBuffSize   = 0;
-    size_t IdxAlignment  = 4;
+    size_t VertCount      = 0;
+    size_t VertHeaderSize = 0;
+    size_t VertBuffSize   = 0;
+    size_t VertAlignment  = 4;
+    size_t IdxCount       = 0;
+    size_t IdxBuffSize    = 0;
+    size_t IdxAlignment   = 4;
 
     // Builds geometry spec based on vertex size and index type.
     // Assumes vertex alignment is equal to 4.
     template <typename IdxType>
-    static constexpr GeometrySpec BuildS(size_t vertSize, size_t vertCount, size_t idxCount)
+    static constexpr GeometrySpec BuildS(size_t vertSize, size_t vertCount, size_t idxCount, size_t vertHeaderSize = 0)
     {
         static_assert(std::is_same_v<IdxType, uint16_t> || std::is_same_v<IdxType, uint32_t>);
 
@@ -68,12 +69,13 @@ struct GeometrySpec {
         }();
 
         return GeometrySpec{
-            .VertCount     = vertCount,
-            .VertBuffSize  = vertCount * vertSize,
-            .VertAlignment = 4,
-            .IdxCount      = idxCount,
-            .IdxBuffSize   = idxCount * sizeof(IdxType),
-            .IdxAlignment  = idxAlignment,
+            .VertCount      = vertCount,
+            .VertHeaderSize = vertHeaderSize,
+            .VertBuffSize   = vertCount * vertSize + vertHeaderSize,
+            .VertAlignment  = 4,
+            .IdxCount       = idxCount,
+            .IdxBuffSize    = idxCount * sizeof(IdxType),
+            .IdxAlignment   = idxAlignment,
         };
     }
 

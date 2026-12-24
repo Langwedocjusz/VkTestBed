@@ -34,8 +34,6 @@ MinimalPbrRenderer::Drawable::Drawable(VulkanContext &ctx, const ScenePrimitive 
     , IndexBuffer(Buffer::MakeIndex(ctx, debugName, prim.Data.IndexData))
     , IndexCount(static_cast<uint32_t>(prim.Data.IndexCount))
     , Bbox(prim.Data.BBox)
-    , TexBoundsCenter(prim.TexCoordCenter)
-    , TexBoundsExtent(prim.TexCoordExtent)
 {
     // Retrieve vertex buffer address:
     VkBufferDeviceAddressInfo deviceAdressInfo{
@@ -665,8 +663,6 @@ void MinimalPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
             ShadowmapHandler::PCData data{
                 .LightMVP       = viewProj * instance.TransformRaw,
                 .VertexBuffer   = drawable.VertexAddress,
-                .TexBoundCenter = drawable.TexBoundsCenter,
-                .TexBoundExtent = drawable.TexBoundsExtent,
                 .MaterialIdx    = 0,
             };
 
@@ -686,8 +682,6 @@ void MinimalPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
             ShadowmapHandler::PCData data{
                 .LightMVP       = viewProj * instance.TransformRaw,
                 .VertexBuffer   = drawable.VertexAddress,
-                .TexBoundCenter = drawable.TexBoundsCenter,
-                .TexBoundExtent = drawable.TexBoundsExtent,
                 .MaterialIdx    = 0,
             };
 
@@ -764,8 +758,6 @@ void MinimalPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
             struct PCData {
                 glm::mat4       Model;
                 VkDeviceAddress VertexBuffer;
-                glm::vec2       TexBoundCenter;
-                glm::vec2       TexBoundExtent;
                 int32_t         AlphaToCoverage;
             };
 #pragma pack(pop)
@@ -774,8 +766,6 @@ void MinimalPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
             mZPrepassAlphaPipeline.PushConstants(cmd, PCData{
                 .Model           = instance.TransformRaw,
                 .VertexBuffer    = drawable.VertexAddress,
-                .TexBoundCenter  = drawable.TexBoundsCenter,
-                .TexBoundExtent  = drawable.TexBoundsExtent,
                 .AlphaToCoverage = static_cast<int32_t>(mEnableAlphaToCoverage),
             });
             // clang-format on
@@ -835,15 +825,11 @@ void MinimalPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
         struct PCData {
             glm::mat4       Model;
             VkDeviceAddress VertexBuffer;
-            glm::vec2       TexBoundCenter;
-            glm::vec2       TexBoundExtent;
         };
         // clang-format off
         mMainPipeline.PushConstants(cmd, PCData{
             .Model          = instance.TransformRaw,
             .VertexBuffer   = drawable.VertexAddress,
-            .TexBoundCenter = drawable.TexBoundsCenter,
-            .TexBoundExtent = drawable.TexBoundsExtent,
         });
         // clang-format on
     };
@@ -899,8 +885,6 @@ void MinimalPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedOb
     struct PCData {
         glm::mat4       Model;
         VkDeviceAddress VertexBuffer;
-        glm::vec2       TexBoundCenter;
-        glm::vec2       TexBoundExtent;
     };
 
     // Draw to stencil:
@@ -948,8 +932,6 @@ void MinimalPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedOb
             mStencilPipeline.PushConstants(cmd, PCData{
                 .Model          = model,
                 .VertexBuffer   = drawable.VertexAddress,
-                .TexBoundCenter = drawable.TexBoundsCenter,
-                .TexBoundExtent = drawable.TexBoundsExtent,
             });
             // clang-format on
 
@@ -1007,8 +989,6 @@ void MinimalPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedOb
             mOutlinePipeline.PushConstants(cmd, PCData{
                 .Model          = model,
                 .VertexBuffer   = drawable.VertexAddress,
-                .TexBoundCenter = drawable.TexBoundsCenter,
-                .TexBoundExtent = drawable.TexBoundsExtent,
             });
             // clang-format on
 
@@ -1048,16 +1028,12 @@ void MinimalPbrRenderer::RenderObjectId(VkCommandBuffer cmd, float x, float y)
         struct PCData {
             glm::mat4       Model;
             VkDeviceAddress VertexBuffer;
-            glm::vec2       TexBoundCenter;
-            glm::vec2       TexBoundExtent;
             uint32_t        ObjectId;
         };
         // clang-format off
         mObjectIdPipeline.PushConstants(cmd, PCData{
             .Model          = viewProj * instance.TransformRaw,
             .VertexBuffer   = drawable.VertexAddress,
-            .TexBoundCenter = drawable.TexBoundsCenter,
-            .TexBoundExtent = drawable.TexBoundsExtent,
             .ObjectId       = instance.ObjectId,
         });
         // clang-format on

@@ -239,7 +239,7 @@ std::vector<VkDescriptorSet> Descriptor::Allocate(
 VkDescriptorSet Descriptor::AllocateBindless(VulkanContext &ctx, VkDescriptorPool pool, VkDescriptorSetLayout &layout, uint32_t variableCount)
 {
     VkDescriptorSetVariableDescriptorCountAllocateInfoEXT variableInfo{};
-    variableInfo.sType              = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_VARIABLE_DESCRIPTOR_COUNT_ALLOCATE_INFO_EXT;
+    variableInfo.sType              = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_VARIABLE_DESCRIPTOR_COUNT_ALLOCATE_INFO;
     variableInfo.descriptorSetCount = 1;
     variableInfo.pDescriptorCounts  = &variableCount;
 

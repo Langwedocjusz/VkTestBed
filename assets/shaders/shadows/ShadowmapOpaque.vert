@@ -8,8 +8,6 @@
 layout(push_constant) uniform PushConstants {
     mat4         LightMVP;
     VertexBuffer VertBuff;
-    vec2         TexCenter;
-    vec2         TexExtent;
     int          MaterialIdx;
 } uPushConstants;
 

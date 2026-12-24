@@ -187,8 +187,17 @@ static uint16_t PackUint8sToUint16(uint8_t high, uint8_t low)
 GeometryData VertexPacking::Encode(PrimitiveData &prim, Vertex::Layout vLayout)
 {
     // Allocate memory:
-    auto       vertSize = Vertex::GetSize(vLayout);
-    const auto spec     = GeometrySpec::BuildS<uint32_t>(vertSize, prim.VertexCount, prim.IndexCount);
+    auto vertSize = Vertex::GetSize(vLayout);
+    size_t vertHeader = 0;
+
+    if (std::holds_alternative<Vertex::PullLayout>(vLayout))
+    {
+        // TexCoord Center and Extent:
+        // 2 * vec2 == 4 * float == 16 bytes:
+        vertHeader = 16;
+    }
+
+    const auto spec = GeometrySpec::BuildS<uint32_t>(vertSize, prim.VertexCount, prim.IndexCount, vertHeader);
 
     auto geo = GeometryData(spec);
 
@@ -257,7 +266,16 @@ GeometryData VertexPacking::Encode(PrimitiveData &prim, Vertex::Layout vLayout)
         switch (*layout)
         {
             case Vertex::PullLayout::Naive: {
-                auto data = new (geo.VertexData.Data) Vertex::PullNaive[prim.VertexCount];
+                // Write header:
+                vassert(vertHeader == sizeof(glm::vec2[2]));
+
+                auto header = new (geo.VertexData.Data) glm::vec2[2];
+
+                header[0] = prim.TexBounds.Center;
+                header[1] = prim.TexBounds.Extent;
+
+                // Write vertex data:
+                auto data = new (geo.VertexData.Data + vertHeader) Vertex::PullNaive[prim.VertexCount];
 
                 for (size_t vertIdx = 0; vertIdx < prim.VertexCount; vertIdx++)
                 {
@@ -273,7 +291,16 @@ GeometryData VertexPacking::Encode(PrimitiveData &prim, Vertex::Layout vLayout)
                 break;
             }
             case Vertex::PullLayout::Compressed: {
-                auto data = new (geo.VertexData.Data) Vertex::PullCompressed[prim.VertexCount];
+                // Write header:
+                vassert(vertHeader == sizeof(glm::vec2[2]));
+
+                auto header = new (geo.VertexData.Data) glm::vec2[2];
+
+                header[0] = prim.TexBounds.Center;
+                header[1] = prim.TexBounds.Extent;
+
+                // Write vertex data:
+                auto data = new (geo.VertexData.Data + vertHeader) Vertex::PullCompressed[prim.VertexCount];
 
                 for (size_t vertIdx = 0; vertIdx < prim.VertexCount; vertIdx++)
                 {

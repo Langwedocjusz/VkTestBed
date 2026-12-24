@@ -12,8 +12,6 @@ layout(location = 0) out VertexData {
 layout(push_constant) uniform constants {
     mat4         LightMVP;
     VertexBuffer VertBuff;
-    vec2         TexCenter;
-    vec2         TexExtent;
     int          MaterialIdx;
 } uPushConstants;
 
@@ -23,8 +21,8 @@ void main() {
     vec3 position = GetPosition(vert);
     vec2 texcoord = GetTexCoord(vert);
 
-    texcoord *= uPushConstants.TexExtent;
-    texcoord += uPushConstants.TexCenter;
+    texcoord *= uPushConstants.VertBuff.TexExtent;
+    texcoord += uPushConstants.VertBuff.TexCenter;
 
     vOut.TexCoord = texcoord;
     

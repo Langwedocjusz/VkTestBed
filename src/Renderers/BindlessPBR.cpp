@@ -34,8 +34,8 @@ BindlessPbrRenderer::Drawable::Drawable(VulkanContext &ctx, const ScenePrimitive
     , IndexBuffer(Buffer::MakeIndex(ctx, debugName, prim.Data.IndexData))
     , IndexCount(static_cast<uint32_t>(prim.Data.IndexCount))
     , Bbox(prim.Data.BBox)
-    , TexBoundsCenter(prim.TexCoordCenter)
-    , TexBoundsExtent(prim.TexCoordExtent)
+    //, TexBoundsCenter(prim.TexCoordCenter)
+    //, TexBoundsExtent(prim.TexCoordExtent)
 {
     // Retrieve vertex buffer address:
     VkBufferDeviceAddressInfo deviceAdressInfo{
@@ -116,7 +116,7 @@ BindlessPbrRenderer::BindlessPbrRenderer(VulkanContext &ctx, ShaderManager &mana
             .StorageBuffer        = 1,
         };
 
-        auto bindlessPoolFlags = VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT_EXT;
+        auto bindlessPoolFlags = VK_DESCRIPTOR_POOL_CREATE_UPDATE_AFTER_BIND_BIT;
 
         mMaterialDescriptorPool = Descriptor::InitPool(mCtx, bindlessPoolSizes, mMainDeletionQueue, bindlessPoolFlags);
 
@@ -711,8 +711,6 @@ void BindlessPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
             ShadowmapHandler::PCData data{
                 .LightMVP       = viewProj * instance.TransformRaw,
                 .VertexBuffer   = drawable.VertexAddress,
-                .TexBoundCenter = drawable.TexBoundsCenter,
-                .TexBoundExtent = drawable.TexBoundsExtent,
                 .MaterialIdx    = drawable.MaterialIdx,
             };
 
@@ -729,8 +727,6 @@ void BindlessPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
             ShadowmapHandler::PCData data{
                 .LightMVP       = viewProj * instance.TransformRaw,
                 .VertexBuffer   = drawable.VertexAddress,
-                .TexBoundCenter = drawable.TexBoundsCenter,
-                .TexBoundExtent = drawable.TexBoundsExtent,
                 .MaterialIdx    = drawable.MaterialIdx,
             };
 
@@ -795,8 +791,6 @@ void BindlessPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
             struct PCData {
                 glm::mat4       Model;
                 VkDeviceAddress VertexBuffer;
-                glm::vec2       TexBoundCenter;
-                glm::vec2       TexBoundExtent;
                 int32_t         AlphaToCoverage;
                 int32_t         MaterialIdx;
             };
@@ -805,8 +799,6 @@ void BindlessPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
             mZPrepassAlphaPipeline.PushConstants(cmd, PCData{
                 .Model           = instance.TransformRaw,
                 .VertexBuffer    = drawable.VertexAddress,
-                .TexBoundCenter  = drawable.TexBoundsCenter,
-                .TexBoundExtent  = drawable.TexBoundsExtent,
                 .AlphaToCoverage = static_cast<int32_t>(mEnableAlphaToCoverage),
                 .MaterialIdx     = drawable.MaterialIdx,
             });
@@ -864,8 +856,6 @@ void BindlessPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
         struct PCData {
             glm::mat4       Model;
             VkDeviceAddress VertexBuffer;
-            glm::vec2       TexBoundCenter;
-            glm::vec2       TexBoundExtent;
             int32_t         MaterialIdx;
         };
         #pragma pack(pop)
@@ -873,8 +863,6 @@ void BindlessPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
         mMainPipeline.PushConstants(cmd, PCData{
             .Model          = instance.TransformRaw,
             .VertexBuffer   = drawable.VertexAddress,
-            .TexBoundCenter = drawable.TexBoundsCenter,
-            .TexBoundExtent = drawable.TexBoundsExtent,
             .MaterialIdx    = drawable.MaterialIdx,
         });
         // clang-format on
@@ -932,8 +920,6 @@ void BindlessPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedO
     struct PCData {
         glm::mat4       Model;
         VkDeviceAddress VertexBuffer;
-        glm::vec2       TexBoundCenter;
-        glm::vec2       TexBoundExtent;
         int32_t         MaterialIdx;
     };
     #pragma pack(pop)
@@ -981,8 +967,6 @@ void BindlessPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedO
             mStencilPipeline.PushConstants(cmd, PCData{
                 .Model          = model,
                 .VertexBuffer   = drawable.VertexAddress,
-                .TexBoundCenter = drawable.TexBoundsCenter,
-                .TexBoundExtent = drawable.TexBoundsExtent,
                 .MaterialIdx    = drawable.MaterialIdx,
             });
             // clang-format on
@@ -1039,8 +1023,6 @@ void BindlessPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedO
             mOutlinePipeline.PushConstants(cmd, PCData{
                 .Model          = model,
                 .VertexBuffer   = drawable.VertexAddress,
-                .TexBoundCenter = drawable.TexBoundsCenter,
-                .TexBoundExtent = drawable.TexBoundsExtent,
                 .MaterialIdx    = drawable.MaterialIdx,
             });
             // clang-format on
@@ -1078,8 +1060,6 @@ void BindlessPbrRenderer::RenderObjectId(VkCommandBuffer cmd, float x, float y)
         struct PCData {
             glm::mat4       Model;
             VkDeviceAddress VertexBuffer;
-            glm::vec2       TexBoundCenter;
-            glm::vec2       TexBoundExtent;
             uint32_t        ObjectId;
             int32_t         MaterialIdx;
         };
@@ -1087,8 +1067,6 @@ void BindlessPbrRenderer::RenderObjectId(VkCommandBuffer cmd, float x, float y)
         mObjectIdPipeline.PushConstants(cmd, PCData{
             .Model          = viewProj * instance.TransformRaw,
             .VertexBuffer   = drawable.VertexAddress,
-            .TexBoundCenter = drawable.TexBoundsCenter,
-            .TexBoundExtent = drawable.TexBoundsExtent,
             .ObjectId       = instance.ObjectId,
             .MaterialIdx    = drawable.MaterialIdx,
         });

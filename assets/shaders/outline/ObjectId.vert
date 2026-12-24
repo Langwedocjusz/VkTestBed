@@ -13,8 +13,6 @@ layout(location = 0) out VertexData {
 layout(push_constant) uniform PushConstants {
     mat4         MVP;
     VertexBuffer VertBuff;
-    vec2         TexCenter;
-    vec2         TexExtent;
     uint         ObjectId;
     int          MaterialIdx;
 } uPushConstants;
@@ -25,8 +23,8 @@ void main() {
     vec3 position = GetPosition(vert);
     vec2 texcoord = GetTexCoord(vert);
 
-    texcoord *= uPushConstants.TexExtent;
-    texcoord += uPushConstants.TexCenter;
+    texcoord *= uPushConstants.VertBuff.TexExtent;
+    texcoord += uPushConstants.VertBuff.TexCenter;
 
     OutData.TexCoord = texcoord;
     gl_Position = uPushConstants.MVP * vec4(position, 1.0);

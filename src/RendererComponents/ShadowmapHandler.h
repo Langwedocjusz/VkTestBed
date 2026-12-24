@@ -65,8 +65,6 @@ class ShadowmapHandler {
     struct PCData {
         glm::mat4       LightMVP;
         VkDeviceAddress VertexBuffer;
-        glm::vec2       TexBoundCenter;
-        glm::vec2       TexBoundExtent;
         int32_t         MaterialIdx;
     };
     #pragma pack(pop)

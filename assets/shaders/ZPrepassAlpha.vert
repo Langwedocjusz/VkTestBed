@@ -17,8 +17,6 @@ layout(scalar, set = 0, binding = 0) uniform CameraBlock {
 layout(push_constant) uniform PushConstants {
     mat4         Model;
     VertexBuffer VertBuff;
-    vec2         TexCenter;
-    vec2         TexExtent;
     int          AlphaToCoverageEnabled;
     int          MaterialIdx;
 } uPushConstants;
@@ -29,8 +27,8 @@ void main() {
     vec3 position = GetPosition(vert);
     vec2 texcoord = GetTexCoord(vert);
 
-    texcoord *= uPushConstants.TexExtent;
-    texcoord += uPushConstants.TexCenter;
+    texcoord *= uPushConstants.VertBuff.TexExtent;
+    texcoord += uPushConstants.VertBuff.TexCenter;
 
     mat4 MVP = uCamera.ViewProjection * uPushConstants.Model;
 

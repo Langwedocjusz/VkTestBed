@@ -63,8 +63,8 @@ void HelloRenderer::RebuildPipelines()
 
     mGraphicsPipeline.Rebuild(mShaderManager, {
         .DebugName           = "HelloRendererPipeline",
-        .VertexSource        = ShaderSource{"HelloTriangle.vert"},
-        .FragmentSource      = ShaderSource{"HelloTriangle.frag"},
+        .VertexSource        = ShaderSource{"HelloTriangle.vert", {}},
+        .FragmentSource      = ShaderSource{"HelloTriangle.frag", {}},
         .VertexInput         = vertexInput,
         .ColorFormat         = mRenderTargetFormat,
         .DescriptorOverrides = {{0, mDynamicDS->DescriptorSetLayout()}},

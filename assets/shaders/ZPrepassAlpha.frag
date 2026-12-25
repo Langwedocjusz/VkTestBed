@@ -12,7 +12,6 @@ layout(location = 0) in vec2 vTexCoord;
 // TODO: #ifdef + changing shader permutation on setting change? 
 layout(location = 0) out vec4 vOutAlpha;
 
-#define MATERIAL_BINDLESS
 #define MATERIAL_SET_IDX 1
 #include "inputs/Material.glsl"
 
@@ -25,12 +24,15 @@ layout(push_constant) uniform PushConstants {
 
 void main()
 {
+    // Sample albedo:
+    #if defined(MATERIAL_BINDLESS)
     // TODO: Bad name, temporarily to make code below work the same.
     MaterialInfo uMaterial = Materials[uPushConstants.MaterialIdx];
 
-    // Sample albedo:
-    //vec4 albedo = texture(sAlbedoMap, vTexCoord);
     vec4 albedo = texture(sTextures[nonuniformEXT(uMaterial.IdxAlbedo)], vTexCoord);
+    #elif defined(MATERIAL_BINDFUL)
+    vec4 albedo = texture(sAlbedoMap, vTexCoord);
+    #endif
 
     if (uPushConstants.AlphaToCoverageEnabled == 1)
     {

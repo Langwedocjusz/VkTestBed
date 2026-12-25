@@ -51,17 +51,17 @@ void PostProcessor::RebuildPipelines()
     // clang-format off
     mBloomDownscalePipeline.Rebuild(mShaderManager, {
         .DebugName = "PostfxBloomDownsample",
-        .Source    = ShaderSource{"postfx/BloomDownsample.comp"},
+        .Source    = ShaderSource{"postfx/BloomDownsample.comp", {}},
     });
 
     mBloomUpscalePipeline.Rebuild(mShaderManager, {
         .DebugName = "PostfxBloomUpsample",
-        .Source    = ShaderSource{"postfx/BloomUpsample.comp"},
+        .Source    = ShaderSource{"postfx/BloomUpsample.comp", {}},
     });
 
     mFinalPipeline.Rebuild(mShaderManager, {
         .DebugName = "PostxFinal",
-        .Source    = ShaderSource{"postfx/Final.comp"},
+        .Source    = ShaderSource{"postfx/Final.comp", {}},
     });
     // clang-format on
 }

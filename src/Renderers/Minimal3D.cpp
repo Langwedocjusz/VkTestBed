@@ -96,8 +96,8 @@ void Minimal3DRenderer::RebuildPipelines()
 
     mColoredPipeline.Rebuild(mShaderManager, {
         .DebugName           = "Minimal3DColoredPipeline",
-        .VertexSource        = ShaderSource{"Minimal3DColored.vert"},
-        .FragmentSource      = ShaderSource{"Minimal3DColored.frag"},
+        .VertexSource        = ShaderSource{"Minimal3DColored.vert", {}},
+        .FragmentSource      = ShaderSource{"Minimal3DColored.frag", {}},
         .VertexInput         = coloredInput,
         .ColorFormat         = mRenderTargetFormat,
         .DepthFormat         = mDepthFormat,
@@ -113,8 +113,8 @@ void Minimal3DRenderer::RebuildPipelines()
 
     mTexturedPipeline.Rebuild(mShaderManager, {
         .DebugName           = "Minimal3DTexturedPipeline",
-        .VertexSource        = ShaderSource{"Minimal3DTextured.vert"},
-        .FragmentSource      = ShaderSource{"Minimal3DTextured.frag"},
+        .VertexSource        = ShaderSource{"Minimal3DTextured.vert", {}},
+        .FragmentSource      = ShaderSource{"Minimal3DTextured.frag", {}},
         .VertexInput         = texturedInput,
         .ColorFormat         = mRenderTargetFormat,
         .DepthFormat         = mDepthFormat,

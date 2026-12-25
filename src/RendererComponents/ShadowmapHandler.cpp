@@ -149,7 +149,7 @@ void ShadowmapHandler::RebuildPipelines(const PipelineInfo &info)
         mShaderManager,
         {
             .DebugName    = "ShadowmapOpaquePipeline",
-            .VertexSource = ShaderSource{"shadows/ShadowmapAlpha.vert"},
+            .VertexSource = ShaderSource{"shadows/ShadowmapAlpha.vert", info.ShaderDefines},
             .CullMode     = VK_CULL_MODE_BACK_BIT,
             .FrontFace    = VK_FRONT_FACE_CLOCKWISE,
             .DepthFormat  = ShadowmapFormat,
@@ -162,8 +162,8 @@ void ShadowmapHandler::RebuildPipelines(const PipelineInfo &info)
         mShaderManager,
         {
             .DebugName           = "ShadowmapAlphaPipeline",
-            .VertexSource        = ShaderSource{"shadows/ShadowmapAlpha.vert"},
-            .FragmentSource      = ShaderSource{"shadows/ShadowmapAlpha.frag"},
+            .VertexSource        = ShaderSource{"shadows/ShadowmapAlpha.vert", info.ShaderDefines},
+            .FragmentSource      = ShaderSource{"shadows/ShadowmapAlpha.frag", info.ShaderDefines},
             .CullMode            = VK_CULL_MODE_BACK_BIT,
             .FrontFace           = VK_FRONT_FACE_CLOCKWISE,
             .DepthFormat         = ShadowmapFormat,
@@ -183,8 +183,8 @@ void ShadowmapHandler::RebuildPipelines(const PipelineInfo &info)
         mShaderManager,
         {
             .DebugName      = "ShadowmapDebugPipeline",
-            .VertexSource   = ShaderSource{"shadows/ShadowDebug.vert"},
-            .FragmentSource = ShaderSource{"shadows/ShadowDebug.frag"},
+            .VertexSource   = ShaderSource{"shadows/ShadowDebug.vert", {}},
+            .FragmentSource = ShaderSource{"shadows/ShadowDebug.frag", {}},
             .VertexInput    = debugInput,
             .CullMode       = VK_CULL_MODE_NONE,
             .FrontFace      = VK_FRONT_FACE_CLOCKWISE,

@@ -40,6 +40,7 @@ class ShadowmapHandler {
         VkFormat              ColorFormat;
         VkFormat              DepthFormat;
         VkSampleCountFlagBits CurrentMultisampling;
+        std::set<std::string> ShaderDefines;
     };
 
   public:

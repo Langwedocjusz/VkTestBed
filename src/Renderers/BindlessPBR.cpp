@@ -252,6 +252,7 @@ BindlessPbrRenderer::BindlessPbrRenderer(VulkanContext &ctx, ShaderManager &mana
             .ColorFormat          = RenderTargetFormat,
             .DepthFormat          = DepthStencilFormat,
             .CurrentMultisampling = mMultisample,
+            .ShaderDefines        = {"MATERIAL_BINDLESS"},
         };
 
         mEnvHandler.emplace(mCtx, mShaderManager, mStaticDescriptorPool, envInfo);
@@ -295,7 +296,7 @@ void BindlessPbrRenderer::RebuildOwnPipelines()
     // clang-format off
     mZPrepassOpaquePipeline.Rebuild(mShaderManager, {
         .DebugName           = "BindlessPbrOpaquePrepassPipeline",
-        .VertexSource        = ShaderSource{"ZPrepassOpaque.vert"},
+        .VertexSource        = ShaderSource{"ZPrepassOpaque.vert", {"MATERIAL_BINDLESS"}},
         .DepthFormat         = DepthStencilFormat,
         .StencilFormat       = DepthStencilFormat,
         .DepthTest           = true,
@@ -306,8 +307,8 @@ void BindlessPbrRenderer::RebuildOwnPipelines()
 
     mZPrepassAlphaPipeline.Rebuild(mShaderManager, {
         .DebugName           = "BindlessPbrAlphaPrepassPipeline",
-        .VertexSource        = ShaderSource{"ZPrepassAlpha.vert"},
-        .FragmentSource      = ShaderSource{"ZPrepassAlpha.frag"},
+        .VertexSource        = ShaderSource{"ZPrepassAlpha.vert", {"MATERIAL_BINDLESS"}},
+        .FragmentSource      = ShaderSource{"ZPrepassAlpha.frag", {"MATERIAL_BINDLESS"}},
         .DepthFormat         = DepthStencilFormat,
         .StencilFormat       = DepthStencilFormat,
         .DepthTest           = true,
@@ -324,8 +325,8 @@ void BindlessPbrRenderer::RebuildOwnPipelines()
 
     mMainPipeline.Rebuild(mShaderManager, {
         .DebugName      = "BindlessPbrMainPipeline",
-        .VertexSource   = ShaderSource{"MinimalPBR.vert"},
-        .FragmentSource = ShaderSource{"MinimalPBR.frag"},
+        .VertexSource   = ShaderSource{"MinimalPBR.vert", {"MATERIAL_BINDLESS"}},
+        .FragmentSource = ShaderSource{"MinimalPBR.frag", {"MATERIAL_BINDLESS"}},
         .ColorFormat    = RenderTargetFormat,
         .DepthFormat    = DepthStencilFormat,
         .StencilFormat  = DepthStencilFormat,
@@ -359,8 +360,8 @@ void BindlessPbrRenderer::RebuildOwnPipelines()
 
     mStencilPipeline.Rebuild(mShaderManager, {
         .DebugName           = "BindlessPbrStencilPipeline",
-        .VertexSource        = ShaderSource{"outline/Stencil.vert"},
-        .FragmentSource      = ShaderSource{"outline/Stencil.frag"},
+        .VertexSource        = ShaderSource{"outline/Stencil.vert", {"MATERIAL_BINDLESS"}},
+        .FragmentSource      = ShaderSource{"outline/Stencil.frag", {"MATERIAL_BINDLESS"}},
         .CullMode            = VK_CULL_MODE_NONE,
         .DepthFormat         = DepthStencilFormat,
         .StencilFormat       = DepthStencilFormat,
@@ -388,8 +389,8 @@ void BindlessPbrRenderer::RebuildOwnPipelines()
 
     mOutlinePipeline.Rebuild(mShaderManager, {
         .DebugName           = "BindlessPbrOutlinePipeline",
-        .VertexSource        = ShaderSource{"outline/Outline.vert"},
-        .FragmentSource      = ShaderSource{"outline/Outline.frag"},
+        .VertexSource        = ShaderSource{"outline/Outline.vert", {"MATERIAL_BINDLESS"}},
+        .FragmentSource      = ShaderSource{"outline/Outline.frag", {"MATERIAL_BINDLESS"}},
         .CullMode            = VK_CULL_MODE_NONE,
         .ColorFormat         = RenderTargetFormat,
         .DepthFormat         = DepthStencilFormat,
@@ -408,8 +409,8 @@ void BindlessPbrRenderer::RebuildOwnPipelines()
 
     mObjectIdPipeline.Rebuild(mShaderManager, {
         .DebugName           = "BindlessPbrObjectIdPipeline",
-        .VertexSource        = ShaderSource{"outline/ObjectId.vert"},
-        .FragmentSource      = ShaderSource{"outline/ObjectId.frag"},
+        .VertexSource        = ShaderSource{"outline/ObjectId.vert", {"MATERIAL_BINDLESS"}},
+        .FragmentSource      = ShaderSource{"outline/ObjectId.frag", {"MATERIAL_BINDLESS"}},
         .ColorFormat         = PickingTargetFormat,
         .DepthFormat         = PickingDepthFormat,
         .DepthTest           = true,
@@ -439,6 +440,7 @@ void BindlessPbrRenderer::RebuildPipelines()
         .ColorFormat          = RenderTargetFormat,
         .DepthFormat          = DepthStencilFormat,
         .CurrentMultisampling = mMultisample,
+        .ShaderDefines        = {"MATERIAL_BINDLESS"},
     };
 
     mEnvHandler->RebuildPipelines(envInfo);

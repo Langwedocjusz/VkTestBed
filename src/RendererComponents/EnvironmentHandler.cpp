@@ -218,33 +218,33 @@ void EnvironmentHandler::RebuildPipelines(BackgroundInfo info)
     // clang-format off
     mEquiRectToCubePipeline.Rebuild(mShaderManager, {
         .DebugName = "EnvEquToCubePipeline",
-        .Source    = ShaderSource{"environment/EquiToCube.comp"},
+        .Source    = ShaderSource{"environment/EquiToCube.comp", {}},
     });
 
     mIrradianceSHPipeline.Rebuild(mShaderManager, {
         .DebugName = "EnvIrradianceSHPipeline",
-        .Source    = ShaderSource{"environment/IrradianceCalcSH.comp"},
+        .Source    = ShaderSource{"environment/IrradianceCalcSH.comp", {}},
     });
 
     mIrradianceReducePipeline.Rebuild(mShaderManager, {
         .DebugName = "EnvIrradianceReducePipeline",
-        .Source    = ShaderSource{"environment/IrradianceReduce.comp"},
+        .Source    = ShaderSource{"environment/IrradianceReduce.comp", {}},
     });
 
     mPrefilteredGenPipeline.Rebuild(mShaderManager, {
         .DebugName = "EnvPrefilteredGenPipeline",
-        .Source    = ShaderSource{"environment/PrefilteredGen.comp"},
+        .Source    = ShaderSource{"environment/PrefilteredGen.comp", {}},
     });
 
     mIntegrationGenPipeline.Rebuild(mShaderManager, {
         .DebugName = "EnvIntegrationPipeline",
-        .Source    = ShaderSource{"environment/IntegrationGen.comp"},
+        .Source    = ShaderSource{"environment/IntegrationGen.comp", {}},
     });
 
     mBackgroundPipeline.Rebuild(mShaderManager, {
         .DebugName      = "EnvBackgroundPipeline",
-        .VertexSource   = ShaderSource{"environment/Background.vert"},
-        .FragmentSource = ShaderSource{"environment/Background.frag"},
+        .VertexSource   = ShaderSource{"environment/Background.vert", {}},
+        .FragmentSource = ShaderSource{"environment/Background.frag", {}},
         .ColorFormat    = info.ColorFormat,
         .DepthFormat    = info.DepthFormat,
         .StencilFormat  = info.DepthFormat,

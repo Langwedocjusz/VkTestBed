@@ -202,6 +202,7 @@ MinimalPbrRenderer::MinimalPbrRenderer(VulkanContext &ctx, ShaderManager &manage
         .ColorFormat          = RenderTargetFormat,
         .DepthFormat          = DepthStencilFormat,
         .CurrentMultisampling = mMultisample,
+        .ShaderDefines        = {"MATERIAL_BINDFUL"},
     };
 
     mEnvHandler.emplace(mCtx, mShaderManager, mStaticDescriptorPool, envInfo);
@@ -244,7 +245,7 @@ void MinimalPbrRenderer::RebuildOwnPipelines()
     // clang-format off
     mZPrepassOpaquePipeline.Rebuild(mShaderManager, {
         .DebugName           = "MinimalPBROpaquePrepassPipeline",
-        .VertexSource        = ShaderSource{"ZPrepassOpaque.vert"},
+        .VertexSource        = ShaderSource{"ZPrepassOpaque.vert", {"MATERIAL_BINDFUL"}},
         .DepthFormat         = DepthStencilFormat,
         .StencilFormat       = DepthStencilFormat,
         .DepthTest           = true,
@@ -255,8 +256,8 @@ void MinimalPbrRenderer::RebuildOwnPipelines()
 
     mZPrepassAlphaPipeline.Rebuild(mShaderManager, {
         .DebugName           = "MinimalPBRAlphaPrepassPipeline",
-        .VertexSource        = ShaderSource{"ZPrepassAlpha.vert"},
-        .FragmentSource      = ShaderSource{"ZPrepassAlpha.frag"},
+        .VertexSource        = ShaderSource{"ZPrepassAlpha.vert", {"MATERIAL_BINDFUL"}},
+        .FragmentSource      = ShaderSource{"ZPrepassAlpha.frag", {"MATERIAL_BINDFUL"}},
         .DepthFormat         = DepthStencilFormat,
         .StencilFormat       = DepthStencilFormat,
         .DepthTest           = true,
@@ -273,8 +274,8 @@ void MinimalPbrRenderer::RebuildOwnPipelines()
 
     mMainPipeline.Rebuild(mShaderManager, {
         .DebugName      = "MinimalPBRMainPipeline",
-        .VertexSource   = ShaderSource{"MinimalPBR.vert"},
-        .FragmentSource = ShaderSource{"MinimalPBR.frag"},
+        .VertexSource   = ShaderSource{"MinimalPBR.vert", {"MATERIAL_BINDFUL"}},
+        .FragmentSource = ShaderSource{"MinimalPBR.frag", {"MATERIAL_BINDFUL"}},
         .ColorFormat    = RenderTargetFormat,
         .DepthFormat    = DepthStencilFormat,
         .StencilFormat  = DepthStencilFormat,
@@ -308,8 +309,8 @@ void MinimalPbrRenderer::RebuildOwnPipelines()
 
     mStencilPipeline.Rebuild(mShaderManager, {
         .DebugName           = "MinimalPBRStencilPipeline",
-        .VertexSource        = ShaderSource{"outline/Stencil.vert"},
-        .FragmentSource      = ShaderSource{"outline/Stencil.frag"},
+        .VertexSource        = ShaderSource{"outline/Stencil.vert", {"MATERIAL_BINDFUL"}},
+        .FragmentSource      = ShaderSource{"outline/Stencil.frag", {"MATERIAL_BINDFUL"}},
         .CullMode            = VK_CULL_MODE_NONE,
         .DepthFormat         = DepthStencilFormat,
         .StencilFormat       = DepthStencilFormat,
@@ -337,8 +338,8 @@ void MinimalPbrRenderer::RebuildOwnPipelines()
 
     mOutlinePipeline.Rebuild(mShaderManager, {
         .DebugName           = "MinimalPBROutlinePipeline",
-        .VertexSource        = ShaderSource{"outline/Outline.vert"},
-        .FragmentSource      = ShaderSource{"outline/Outline.frag"},
+        .VertexSource        = ShaderSource{"outline/Outline.vert", {"MATERIAL_BINDFUL"}},
+        .FragmentSource      = ShaderSource{"outline/Outline.frag", {"MATERIAL_BINDFUL"}},
         .CullMode            = VK_CULL_MODE_NONE,
         .ColorFormat         = RenderTargetFormat,
         .DepthFormat         = DepthStencilFormat,
@@ -357,8 +358,8 @@ void MinimalPbrRenderer::RebuildOwnPipelines()
 
     mObjectIdPipeline.Rebuild(mShaderManager, {
         .DebugName           = "MinimalPBRObjectIdPipeline",
-        .VertexSource        = ShaderSource{"outline/ObjectId.vert"},
-        .FragmentSource      = ShaderSource{"outline/ObjectId.frag"},
+        .VertexSource        = ShaderSource{"outline/ObjectId.vert", {"MATERIAL_BINDFUL"}},
+        .FragmentSource      = ShaderSource{"outline/ObjectId.frag", {"MATERIAL_BINDFUL"}},
         .ColorFormat         = PickingTargetFormat,
         .DepthFormat         = PickingDepthFormat,
         .DepthTest           = true,
@@ -388,6 +389,7 @@ void MinimalPbrRenderer::RebuildPipelines()
         .ColorFormat          = RenderTargetFormat,
         .DepthFormat          = DepthStencilFormat,
         .CurrentMultisampling = mMultisample,
+        .ShaderDefines        = {"MATERIAL_BINDFUL"},
     };
 
     mEnvHandler->RebuildPipelines(envInfo);

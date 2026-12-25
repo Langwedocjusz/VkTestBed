@@ -1,7 +1,3 @@
-#ifndef MATERIAL_SET_IDX
-#define MATERIAL_SET_IDX 0
-#endif
-
 struct MaterialInfo{
     int   IdxAlbedo;
     int   IdxRoughness;
@@ -18,3 +14,9 @@ layout(std430, set = MATERIAL_SET_IDX, binding = 0) readonly buffer MaterialBuff
 };
 
 layout(set = MATERIAL_SET_IDX, binding = 1) uniform sampler2D sTextures[];
+
+
+vec4 textureBindless(int textureIdx, vec2 uv)
+{
+    return texture(sTextures[nonuniformEXT(textureIdx)], uv);
+}

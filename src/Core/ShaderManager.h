@@ -4,8 +4,8 @@
 #include "Shader.h"
 
 #include <map>
+#include <set>
 #include <memory>
-#include <optional>
 
 namespace efsw
 {
@@ -15,8 +15,9 @@ class FileWatcher;
 class UpdateListener;
 
 struct ShaderSource {
-    std::string Path;
-    // TODO: Will also contain a list of defines for the compiler
+    std::string           Path;
+    std::set<std::string> Defines;
+    
     auto operator<=>(const ShaderSource &) const = default;
 };
 
@@ -38,10 +39,10 @@ class ShaderManager {
 
   private:
     void    CheckForUpdates();
-    void    CallCompiler(const Path &src, const Path &dst);
+    void    CallCompiler(const ShaderSource &src, const Path &dst);
     int64_t GetSourceTime(const std::string &path);
 
-    Path GetDstPath(const Path &src);
+    Path GetDstPath(const ShaderSource &src);
 
   private:
     VulkanContext &mCtx;

@@ -51,7 +51,7 @@ ShaderStageInfo ShaderManager::Get(const ShaderSource &source, VkShaderStageFlag
         mSourceInfos.try_emplace(
             source,
             BytecodeInfo{
-                .Filepath   = GetDstPath(mSourceDir / source.Path),
+                .Filepath   = GetDstPath(source),
                 .Generation = 0,
                 .Dirty      = false,
             }
@@ -64,7 +64,7 @@ ShaderStageInfo ShaderManager::Get(const ShaderSource &source, VkShaderStageFlag
     if (!dstPath.Exists())
     {
         dstPath.Parent().CreateDirectories();
-        CallCompiler(mSourceDir / source.Path, dstPath);
+        CallCompiler(source, dstPath);
     }
 
     auto ret       = Shader::GetStageInfo(mCtx, dstPath.String(), stage);
@@ -141,7 +141,7 @@ void ShaderManager::CompileBytecode()
             continue;
         }
 
-        CallCompiler(mSourceDir / source.Path, byteCodeInfo.Filepath);
+        CallCompiler(source, byteCodeInfo.Filepath);
 
         // Update info:
         byteCodeInfo.Dirty       = false;
@@ -149,13 +149,24 @@ void ShaderManager::CompileBytecode()
     }
 }
 
-void ShaderManager::CallCompiler(const Path &src, const Path &dst)
+void ShaderManager::CallCompiler(const ShaderSource &src, const Path &dst)
 {
     // TODO: Check if string encoding is ok for "system":
-    auto srcStr = src.String();
-    auto dstStr = dst.String();
+    auto srcPathStr = (mSourceDir / src.Path).String();
+    auto dstPathStr = dst.String();
 
-    std::string cmd = "glslc --target-env=vulkan1.3 " + srcStr + " -o " + dstStr;
+    std::string cmd = "glslc --target-env=vulkan1.3 ";
+    
+    for (const auto &define : src.Defines)
+    {
+        cmd += "-D";
+        cmd += define;
+        cmd += " ";
+    }
+
+    cmd += srcPathStr;
+    cmd += " -o "; 
+    cmd += dstPathStr;
 
     // TODO: maybe figure out a nicer way to do this:
     system(cmd.c_str());
@@ -163,12 +174,21 @@ void ShaderManager::CallCompiler(const Path &src, const Path &dst)
 
 // === Helper definitions: ======================================
 
-Path ShaderManager::GetDstPath(const Path &src)
+Path ShaderManager::GetDstPath(const ShaderSource &src)
 {
-    auto parentPath    = src.Parent();
+    auto srcPath = mSourceDir / src.Path;
+
+    auto parentPath    = srcPath.Parent();
     auto relParentPath = parentPath.Relative(mSourceDir);
 
-    std::string filename = src.Filename() + ".spv";
+    std::string filename = srcPath.Filename();
+    
+    for (const auto &define : src.Defines)
+    {
+        filename += define;
+    }
+    
+    filename += ".spv";
 
     return mBytecodeDir / relParentPath / filename;
 }

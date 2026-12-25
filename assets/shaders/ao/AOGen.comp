@@ -189,8 +189,8 @@ vec3 GenerateSampleOffset(inout uvec3 state)
 float KernelSSAONaive(vec3 pos, Basis TBN, inout uvec3 rngState)
 {
     const int SSAO_SAMPLE_COUNT = 48;
-    const float SSAO_RADIUS = 0.2;
-    const float SSAO_HEURISTIC_THICKNESS = 1.0;
+    const float SSAO_RADIUS = 0.1;
+    const float SSAO_HEURISTIC_THICKNESS = 0.33;
 
     float acc = 0.0;
     

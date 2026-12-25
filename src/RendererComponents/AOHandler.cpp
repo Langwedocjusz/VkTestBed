@@ -58,22 +58,22 @@ void AOHandler::RebuildPipelines()
     // clang-format off
     mZGenPipeline.Rebuild(mShaderManager, {
         .DebugName = "AOZBufferPipeline",
-        .Source    = ShaderSource{"ao/ZGen.comp"},
+        .Source    = ShaderSource{"ao/ZGen.comp", {}},
     });
 
     mZMipGenPipeline.Rebuild(mShaderManager, {
         .DebugName = "AOZBufferMipPipeline",
-        .Source    = ShaderSource{"ao/ZMipGen.comp"},
+        .Source    = ShaderSource{"ao/ZMipGen.comp", {}},
     });
 
     mAOGenPipeline.Rebuild(mShaderManager, {
         .DebugName = "AOGenPipeline",
-        .Source    = ShaderSource{"ao/AOGen.comp"},
+        .Source    = ShaderSource{"ao/AOGen.comp", {}},
     });
 
     mBilateralPipeline.Rebuild(mShaderManager, {
         .DebugName = "AOBilateralPipeline",
-        .Source    = ShaderSource{"ao/AOBilateral.comp"},
+        .Source    = ShaderSource{"ao/AOBilateral.comp", {}},
     });
     // clang-format on
 }

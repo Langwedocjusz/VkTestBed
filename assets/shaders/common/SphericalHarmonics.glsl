@@ -10,6 +10,9 @@ struct SHData {
     vec4 SH_L2_M2;
 };
 
+// Returns result of convolution between
+// signal encoded in SHData and indicator funciton
+// of a hemisphere with center in direction dir:
 vec3 SH_HemisphereConvolve(SHData data, vec3 dir)
 {
     float x = dir.x, y = dir.y, z = dir.z;

@@ -2,8 +2,8 @@
 
 #extension GL_GOOGLE_include_directive : require
 
-//#include "../common/VertexNaive.glsl"
-#include "../common/VertexCompressed.glsl"
+#define VERTEX_COMPRESSED
+#include "../inputs/Geometry.glsl"
 
 layout(location = 0) out VertexData {
     vec2 TexCoord;

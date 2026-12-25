@@ -33,8 +33,9 @@ class PostProcessor {
     static constexpr VkFormat FinalFormat = VK_FORMAT_R8G8B8A8_UNORM;
     std::optional<Texture>    mFinalTarget;
 
-    bool  mBloomEnabled  = true;
-    float mBloomStrength = 0.1f;
+    bool  mBloomEnabled         = true;
+    float mBloomStrength        = 0.1f;
+    float mBloomResolutionScale = 1.0f;
 
     // TODO: This should be scaled along with screen resolution
     // to make the effect consistent:

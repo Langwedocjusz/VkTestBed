@@ -68,35 +68,9 @@ layout(set = 1, binding = 3) uniform sampler2D sIntegrationMap;
 layout(set = 2, binding = 0) uniform sampler2DArrayShadow sShadowMap;
 layout(set = 2, binding = 1) uniform sampler2D sAOMap;
 
-// Bindfull path:
-//layout(set = 3, binding = 0) uniform sampler2D sAlbedoMap;
-//layout(set = 3, binding = 1) uniform sampler2D sRougnessMap;
-//layout(set = 3, binding = 2) uniform sampler2D sNormalMap;
-//
-//layout(scalar, set = 3, binding = 3) uniform MaterialBlock {
-//    int   DoubleSided;
-//    int   AlphaMode;
-//    float AlphaCutoff;
-//    vec3  TranslucentColor;
-//} uMaterial;
-
-// Bindless path:
-struct MaterialInfo{
-    int   IdxAlbedo;
-    int   IdxRoughness;
-    int   IdxNormal;
-    int   DoubleSided;
-    float AlphaCutoff;
-    int   AlphaMode;
-    uint  Pad[2];
-    vec4  TranslucentColor;
-};
-
-layout(std430, set = 3, binding = 0) readonly buffer MaterialBuffer {
-   MaterialInfo Materials[];
-};
-
-layout(set = 3, binding = 1) uniform sampler2D sTextures[];
+#define MATERIAL_BINDLESS
+#define MATERIAL_SET_IDX 3
+#include "inputs/Material.glsl"
 
 layout(push_constant) uniform PushConstants {
     mat4 Model;
@@ -258,12 +232,13 @@ void main()
         N = -N;
     }
 
-    #ifdef USE_NORMAL_MAPPING
+    // Reconstruct tangent frame:
     vec3 T = vInData.Tangent.xyz;
     vec3 B = vInData.Tangent.w * cross(N,T);
 
     mat3 TBN = mat3(T,B,N);
 
+    #ifdef USE_NORMAL_MAPPING
     //vec3 texNormal = texture(sNormalMap, vInData.TexCoord).xyz;
     vec3 texNormal = texture(sTextures[nonuniformEXT(uMaterial.IdxNormal)], vInData.TexCoord).xyz;
     texNormal = 2.0 * texNormal - 1.0;

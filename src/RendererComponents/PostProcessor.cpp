@@ -43,6 +43,7 @@ void PostProcessor::OnImGui()
 {
     ImGui::Checkbox("Bloom Enabled", &mBloomEnabled);
     ImGui::SliderFloat("Bloom Strength", &mBloomStrength, 0.0f, 1.0f);
+    ImGui::SliderFloat("Bloom Resolution", &mBloomResolutionScale, 0.25f, 1.0f);
 }
 
 void PostProcessor::RebuildPipelines()
@@ -73,15 +74,26 @@ void PostProcessor::RecreateSwapchainResources(Image &renderTarget, VkImageView 
     {
         using namespace vkenum::image_usage;
 
-        const VkExtent2D targetExtent{
-            .width  = renderTarget.Info.extent.width,
-            .height = renderTarget.Info.extent.height,
+        const auto srcExtent = renderTarget.Info.extent;
+
+        auto ScaleResolution = [this](uint32_t res) {
+            return static_cast<uint32_t>(mBloomResolutionScale * static_cast<float>(res));
+        };
+
+        const VkExtent2D bloomExtent{
+            .width  = ScaleResolution(srcExtent.width),
+            .height = ScaleResolution(srcExtent.height),
+        };
+
+        const VkExtent2D finalExtent{
+            .width  = srcExtent.width,
+            .height = srcExtent.height,
         };
 
         // clang-format off
         mBloomTarget = Texture::Make2D(mCtx, {
             .Name      = "BloomTarget",
-            .Extent    = targetExtent,
+            .Extent    = bloomExtent,
             .Format    = renderTarget.Info.format,
             .Usage     = Storage | Sampled,
             .MipLevels = mBloomNumMips,
@@ -90,7 +102,7 @@ void PostProcessor::RecreateSwapchainResources(Image &renderTarget, VkImageView 
         
         mFinalTarget = Texture::Make2D(mCtx, {
             .Name      = "FinalTarget",
-            .Extent    = targetExtent,
+            .Extent    = finalExtent,
             .Format    = FinalFormat,
             .Usage     = Storage | TransferSrc,
             .MipLevels = 1,
@@ -148,25 +160,25 @@ void PostProcessor::RecreateSwapchainResources(Image &renderTarget, VkImageView 
 
 void PostProcessor::RunPostProcessPass(VkCommandBuffer cmd)
 {
-    std::vector<glm::uvec2> resolutions;
-    {
-        resolutions.resize(mBloomNumMips);
-
-        uint32_t resX = mBloomTarget->Img.Info.extent.width;
-        uint32_t resY = mBloomTarget->Img.Info.extent.height;
-
-        for (size_t mip = 0; mip < mBloomNumMips; mip++)
-        {
-            resolutions[mip] = glm::uvec2(resX, resY);
-
-            // Update next mip resolution:
-            resX = std::max(1u, resX / 2);
-            resY = std::max(1u, resY / 2);
-        }
-    }
-
     if (mBloomEnabled)
     {
+        std::vector<glm::uvec2> resolutions;
+        {
+            resolutions.resize(mBloomNumMips);
+
+            uint32_t resX = mBloomTarget->Img.Info.extent.width;
+            uint32_t resY = mBloomTarget->Img.Info.extent.height;
+
+            for (size_t mip = 0; mip < mBloomNumMips; mip++)
+            {
+                resolutions[mip] = glm::uvec2(resX, resY);
+
+                // Update next mip resolution:
+                resX = std::max(1u, resX / 2);
+                resY = std::max(1u, resY / 2);
+            }
+        }
+
         barrier::TextureCompToGeneral(cmd, mBloomTarget->Img);
 
         // Downsampling passes:
@@ -248,8 +260,10 @@ void PostProcessor::RunPostProcessPass(VkCommandBuffer cmd)
         });
         // clang-format on
 
-        auto res = resolutions[0];
-        mFinalPipeline.Dispatch(cmd, res.x, res.y);
+        uint32_t resX = mFinalTarget->Img.Info.extent.width;
+        uint32_t resY = mFinalTarget->Img.Info.extent.height;
+
+        mFinalPipeline.Dispatch(cmd, resX, resY);
     }
 
     barrier::GeneralToTransferSrc(cmd, mFinalTarget->Img);

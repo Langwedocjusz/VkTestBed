@@ -34,8 +34,6 @@ BindlessPbrRenderer::Drawable::Drawable(VulkanContext &ctx, const ScenePrimitive
     , IndexBuffer(Buffer::MakeIndex(ctx, debugName, prim.Data.IndexData))
     , IndexCount(static_cast<uint32_t>(prim.Data.IndexCount))
     , Bbox(prim.Data.BBox)
-    //, TexBoundsCenter(prim.TexCoordCenter)
-    //, TexBoundsExtent(prim.TexCoordExtent)
 {
     // Retrieve vertex buffer address:
     VkBufferDeviceAddressInfo deviceAdressInfo{
@@ -137,7 +135,7 @@ BindlessPbrRenderer::BindlessPbrRenderer(VulkanContext &ctx, ShaderManager &mana
     {
         // clang-format off
         mMaterialSampler = 
-            SamplerBuilder("MinimalPbrMaterialSampler")
+            SamplerBuilder("BindlessPbrMaterialSampler")
                 .SetMagFilter(VK_FILTER_LINEAR)
                 .SetMinFilter(VK_FILTER_LINEAR)
                 .SetAddressMode(VK_SAMPLER_ADDRESS_MODE_REPEAT)
@@ -203,7 +201,7 @@ BindlessPbrRenderer::BindlessPbrRenderer(VulkanContext &ctx, ShaderManager &mana
 
         // clang-format off
         auto layout = 
-            DescriptorSetLayoutBuilder("MinimalPBRDynamicDescriptorSetLayout")
+            DescriptorSetLayoutBuilder("BindlessPbrDynamicDescriptorSetLayout")
                 .AddUniformBuffer(0, stageFlags)
                 .AddUniformBuffer(1, stageFlags)
                 .Build(mCtx, mMainDeletionQueue);
@@ -231,7 +229,7 @@ BindlessPbrRenderer::BindlessPbrRenderer(VulkanContext &ctx, ShaderManager &mana
     {
         // clang-format off
         mAuxDescriptorSetLayout = 
-            DescriptorSetLayoutBuilder("MinimalPBRShadowmapDescriptorLayout")
+            DescriptorSetLayoutBuilder("BindlessPbrShadowmapDescriptorLayout")
                 .AddCombinedSampler(0, VK_SHADER_STAGE_FRAGMENT_BIT)
                 .AddCombinedSampler(1, VK_SHADER_STAGE_FRAGMENT_BIT)
                 .Build(ctx, mMainDeletionQueue);
@@ -296,7 +294,7 @@ void BindlessPbrRenderer::RebuildOwnPipelines()
 {
     // clang-format off
     mZPrepassOpaquePipeline.Rebuild(mShaderManager, {
-        .DebugName           = "MinimalPBROpaquePrepassPipeline",
+        .DebugName           = "BindlessPbrOpaquePrepassPipeline",
         .VertexSource        = ShaderSource{"ZPrepassOpaque.vert"},
         .DepthFormat         = DepthStencilFormat,
         .StencilFormat       = DepthStencilFormat,
@@ -307,7 +305,7 @@ void BindlessPbrRenderer::RebuildOwnPipelines()
     });
 
     mZPrepassAlphaPipeline.Rebuild(mShaderManager, {
-        .DebugName           = "MinimalPBRAlphaPrepassPipeline",
+        .DebugName           = "BindlessPbrAlphaPrepassPipeline",
         .VertexSource        = ShaderSource{"ZPrepassAlpha.vert"},
         .FragmentSource      = ShaderSource{"ZPrepassAlpha.frag"},
         .DepthFormat         = DepthStencilFormat,
@@ -325,7 +323,7 @@ void BindlessPbrRenderer::RebuildOwnPipelines()
     });
 
     mMainPipeline.Rebuild(mShaderManager, {
-        .DebugName      = "MinimalPBRMainPipeline",
+        .DebugName      = "BindlessPbrMainPipeline",
         .VertexSource   = ShaderSource{"MinimalPBR.vert"},
         .FragmentSource = ShaderSource{"MinimalPBR.frag"},
         .ColorFormat    = RenderTargetFormat,
@@ -360,7 +358,7 @@ void BindlessPbrRenderer::RebuildOwnPipelines()
     };
 
     mStencilPipeline.Rebuild(mShaderManager, {
-        .DebugName           = "MinimalPBRStencilPipeline",
+        .DebugName           = "BindlessPbrStencilPipeline",
         .VertexSource        = ShaderSource{"outline/Stencil.vert"},
         .FragmentSource      = ShaderSource{"outline/Stencil.frag"},
         .CullMode            = VK_CULL_MODE_NONE,
@@ -389,7 +387,7 @@ void BindlessPbrRenderer::RebuildOwnPipelines()
     };
 
     mOutlinePipeline.Rebuild(mShaderManager, {
-        .DebugName           = "MinimalPBROutlinePipeline",
+        .DebugName           = "BindlessPbrOutlinePipeline",
         .VertexSource        = ShaderSource{"outline/Outline.vert"},
         .FragmentSource      = ShaderSource{"outline/Outline.frag"},
         .CullMode            = VK_CULL_MODE_NONE,
@@ -409,7 +407,7 @@ void BindlessPbrRenderer::RebuildOwnPipelines()
     });
 
     mObjectIdPipeline.Rebuild(mShaderManager, {
-        .DebugName           = "MinimalPBRObjectIdPipeline",
+        .DebugName           = "BindlessPbrObjectIdPipeline",
         .VertexSource        = ShaderSource{"outline/ObjectId.vert"},
         .FragmentSource      = ShaderSource{"outline/ObjectId.frag"},
         .ColorFormat         = PickingTargetFormat,

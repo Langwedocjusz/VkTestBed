@@ -69,11 +69,11 @@ void Buffer::UploadMapped(const void *data, VkDeviceSize size)
     std::memcpy(AllocInfo.pMappedData, data, size);
 }
 
-void Buffer::CopyContents(VkCommandBuffer cmd, const Buffer &src, Buffer &dst, size_t size)
+void Buffer::CopyContents(VkCommandBuffer cmd, const Buffer &src, Buffer &dst, size_t size, size_t offset)
 {
     VkBufferCopy copyRegion{};
     copyRegion.srcOffset = 0;
-    copyRegion.dstOffset = 0;
+    copyRegion.dstOffset = offset;
     copyRegion.size      = size;
 
     vkCmdCopyBuffer(cmd, src.Handle, dst.Handle, 1, &copyRegion);
@@ -169,4 +169,17 @@ Buffer Buffer::MakeIndex(VulkanContext &ctx, const std::string &name, const Opaq
     };
 
     return MakeTransferDST(ctx, info, buf.Data);
+}
+
+Buffer Buffer::MakeIndex(VulkanContext &ctx, const std::string &name, size_t size)
+{
+    using namespace vkenum::buffer_usage;
+
+    Info info{
+        .Name  = name,
+        .Size  = size,
+        .Usage = IndexBuffer | TransferDst,
+    };
+
+    return Buffer{ctx, info};
 }

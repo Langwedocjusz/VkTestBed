@@ -10,6 +10,7 @@
 #include "Renderer.h"
 #include "Sampler.h"
 #include "Scene.h"
+#include "Vassert.h"
 #include "VkEnums.h"
 #include "VulkanContext.h"
 
@@ -26,13 +27,78 @@
 #include <ranges>
 #include <utility>
 
+// === Index Manager Implementation: =================================================
+
+static size_t GetIndexTypeSize(VkIndexType type)
+{
+    size_t ret = 0;
+
+    switch(type)
+    {
+        case VK_INDEX_TYPE_UINT16:  {
+            ret = 2;
+            break;
+        }
+        case VK_INDEX_TYPE_UINT32: {
+            ret = 4;
+            break;
+        }
+        default: vpanic("Unsupported index type.");
+    }
+
+    return ret;
+}
+
+BindlessPbrRenderer::IndexDataManager::IndexDataManager(VulkanContext &ctx, size_t count)
+    : mCtx(ctx)
+    , mIndexSize(GetIndexTypeSize(BindlessPbrRenderer::IndexType))
+    , mIndexBuffer(Buffer::MakeIndex(ctx, "BindlessPBRIndexDataManagerIndexBuffer", mIndexSize * count))
+    , mAllocatedCount(0)
+{
+
+}
+
+BindlessPbrRenderer::IndexRange BindlessPbrRenderer::IndexDataManager::AllocatePrimitive(const ScenePrimitive &prim)
+{
+    auto& data = prim.Data.IndexData;
+
+    const auto startIdx = mAllocatedCount;
+    const auto idxCount = prim.Data.IndexCount;
+
+    vassert(mIndexSize * idxCount == data.Size);
+
+    // Copy index data to staging buffer:
+    Buffer::ThinInfo stagingInfo{
+        .Name = "IndexDataManagerStagingBuffer",
+        .Size = data.Size,
+    };
+    Buffer stagingBuffer = Buffer::MakeStaging(mCtx, stagingInfo);
+
+    stagingBuffer.Upload(data.Data, data.Size);
+
+    // Issue copy:
+    auto byteOffset = startIdx * mIndexSize;
+
+    mCtx.ImmediateSubmitGraphics([&](VkCommandBuffer cmd) { 
+        Buffer::CopyContents(cmd, stagingBuffer, mIndexBuffer, data.Size, byteOffset); 
+    });
+
+    // Bump allocated count:
+    mAllocatedCount += idxCount;
+
+    return IndexRange{.First = startIdx, .Count = static_cast<uint32_t>(idxCount)};
+}
+
+void BindlessPbrRenderer::IndexDataManager::BindIndexBuffer(VkCommandBuffer cmd)
+{
+    vkCmdBindIndexBuffer(cmd, mIndexBuffer.Handle, 0, BindlessPbrRenderer::IndexType);
+}
+
 // === Drawable Implementation: ======================================================
 
-BindlessPbrRenderer::Drawable::Drawable(VulkanContext &ctx, const ScenePrimitive &prim, const std::string &debugName)
+BindlessPbrRenderer::Drawable::Drawable(VulkanContext &ctx, IndexDataManager &manager, const ScenePrimitive &prim, const std::string &debugName)
     : VertexBuffer(Buffer::MakeVertexStorage(ctx, debugName, prim.Data.VertexData))
     , VertexCount(static_cast<uint32_t>(prim.Data.VertexCount))
-    , IndexBuffer(Buffer::MakeIndex(ctx, debugName, prim.Data.IndexData))
-    , IndexCount(static_cast<uint32_t>(prim.Data.IndexCount))
     , Bbox(prim.Data.BBox)
 {
     // Retrieve vertex buffer address:
@@ -43,6 +109,12 @@ BindlessPbrRenderer::Drawable::Drawable(VulkanContext &ctx, const ScenePrimitive
     };
 
     VertexAddress = vkGetBufferDeviceAddress(ctx.Device, &deviceAdressInfo);
+
+    // Emplace indices into global index buffer:
+    auto range = manager.AllocatePrimitive(prim);
+
+    FirstIndex = range.First;
+    IndexCount = range.Count;
 }
 
 bool BindlessPbrRenderer::Drawable::EarlyBail(glm::mat4 viewProj)
@@ -66,14 +138,9 @@ bool BindlessPbrRenderer::Drawable::IsVisible(glm::mat4 viewProj, size_t instanc
     return Bbox.IsInView(viewProj * Instances[instanceIdx].Transform);
 }
 
-void BindlessPbrRenderer::Drawable::BindGeometryBuffers(VkCommandBuffer cmd)
-{
-    vkCmdBindIndexBuffer(cmd, IndexBuffer.Handle, 0, BindlessPbrRenderer::IndexType);
-}
-
 void BindlessPbrRenderer::Drawable::Draw(VkCommandBuffer cmd)
 {
-    vkCmdDrawIndexed(cmd, IndexCount, 1, 0, 0, 0);
+    vkCmdDrawIndexed(cmd, IndexCount, 1, FirstIndex, 0, 0);
 }
 
 // === Renderer Implementation: ======================================================
@@ -88,6 +155,7 @@ BindlessPbrRenderer::BindlessPbrRenderer(VulkanContext &ctx, ShaderManager &mana
     , mObjectIdPipeline(ctx)
     , mCamDynamicUBO(ctx, info, sizeof(mCamUBOData))
     , mDynamicUBO(ctx, info, sizeof(mUBOData))
+    , mIndexDataManager(ctx, 10000000)
     , mSwapchainDeletionQueue(ctx)
 {
     // Create static descriptor pool:
@@ -736,11 +804,14 @@ void BindlessPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
         DrawMasked(cmd, viewProj, instanceCallback, stats);
     };
 
+    mIndexDataManager.BindIndexBuffer(cmd);
     mShadowmapHandler->DrawShadowmaps(cmd, drawOpaque, drawAlpha);
 }
 
 void BindlessPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
 {
+    auto viewProj = mCamUBOData.CameraViewProjection;
+
     auto renderInfo = common::RenderingInfo{
         .Extent          = GetTargetSize(),
         .Depth           = mDepthStencilBuffer->View,
@@ -755,7 +826,7 @@ void BindlessPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
 
     common::BeginRendering(cmd, renderInfo);
 
-    auto viewProj = mCamUBOData.CameraViewProjection;
+    mIndexDataManager.BindIndexBuffer(cmd);
 
     {
         mZPrepassOpaquePipeline.Bind(cmd);
@@ -815,6 +886,8 @@ void BindlessPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
 
 void BindlessPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
 {
+    auto viewProj = mCamUBOData.CameraViewProjection;
+
     auto renderInfo = common::RenderingInfo{
         .Extent          = GetTargetSize(),
         .Color           = mRenderTarget->View,
@@ -835,9 +908,6 @@ void BindlessPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
 
     common::BeginRendering(cmd, renderInfo);
 
-    // Draw the scene:
-    auto viewProj = mCamUBOData.CameraViewProjection;
-
     mMainPipeline.Bind(cmd);
     common::ViewportScissor(cmd, GetTargetSize());
 
@@ -850,6 +920,8 @@ void BindlessPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
 
     mMainPipeline.BindDescriptorSets(cmd, descriptorSets, 0);
     stats.NumBinds += 4;
+
+    mIndexDataManager.BindIndexBuffer(cmd);
 
     auto instanceCallback = [this](VkCommandBuffer cmd, Drawable &drawable, Instance &instance) {
         #pragma pack(push, 4)
@@ -949,6 +1021,8 @@ void BindlessPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedO
         mStencilPipeline.BindDescriptorSet(cmd, mDynamicDS->DescriptorSet(), 0);
         mStencilPipeline.BindDescriptorSet(cmd, mMaterialDescriptorSet, 1);
 
+        mIndexDataManager.BindIndexBuffer(cmd);
+
         for (auto [drawableKey, instanceId] : mSelectedDrawableInstances)
         {
             auto &drawable = mDrawables.at(drawableKey);
@@ -958,7 +1032,7 @@ void BindlessPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedO
                 break;
 
             // Bind all per-drawable resources:
-            drawable.BindGeometryBuffers(cmd);
+            //drawable.BindGeometryBuffers(cmd);
 
             // Push per-instance data:
             auto &model = drawable.Instances.at(instanceId).TransformRaw;
@@ -1005,6 +1079,8 @@ void BindlessPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedO
         mOutlinePipeline.BindDescriptorSet(cmd, mDynamicDS->DescriptorSet(), 0);
         mOutlinePipeline.BindDescriptorSet(cmd, mMaterialDescriptorSet, 1);
 
+        mIndexDataManager.BindIndexBuffer(cmd);
+
         for (auto [drawableKey, instanceId] : mSelectedDrawableInstances)
         {
             auto &drawable = mDrawables.at(drawableKey);
@@ -1014,7 +1090,7 @@ void BindlessPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedO
                 break;
 
             // Bind all per-drawable resources:
-            drawable.BindGeometryBuffers(cmd);
+            //drawable.BindGeometryBuffers(cmd);
 
             // Push per-instance data:
             auto &model = drawable.Instances.at(instanceId).TransformRaw;
@@ -1075,6 +1151,8 @@ void BindlessPbrRenderer::RenderObjectId(VkCommandBuffer cmd, float x, float y)
 
     DrawStats stats;
 
+    mIndexDataManager.BindIndexBuffer(cmd);
+
     DrawOpaque(cmd, viewProj, instanceCallback, stats);
     DrawMasked(cmd, viewProj, instanceCallback, stats);
     DrawBlended(cmd, viewProj, instanceCallback, stats);
@@ -1092,7 +1170,7 @@ void BindlessPbrRenderer::DrawAllInstancesFrustumCulled(
         return;
 
     // Bind drawable geometry buffers:
-    drawable.BindGeometryBuffers(cmd);
+    //drawable.BindGeometryBuffers(cmd);
 
     // Push per-instance data and issue draw commands:
     for (auto [idx, instance] : enumerate(drawable.Instances))
@@ -1206,7 +1284,7 @@ void BindlessPbrRenderer::LoadMeshes(const Scene &scene)
             // Create new drawable:
             const auto debugName = mesh.Name + std::to_string(primIdx);
 
-            Drawable drawable{mCtx, prim, debugName};
+            Drawable drawable{mCtx, mIndexDataManager, prim, debugName};
 
             mDrawables.try_emplace(drawableKey, std::move(drawable));
         }

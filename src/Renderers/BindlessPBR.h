@@ -53,6 +53,28 @@ class BindlessPbrRenderer final : public IRenderer {
         glm::vec4         TranslucentColor = glm::vec4(0.0f);
     };
 
+    struct IndexRange{
+        uint32_t First = 0;
+        uint32_t Count = 0;
+    };
+
+    // TODO: Currenlty just basic arena.
+    // Should move to a free-list based allocator.
+    class IndexDataManager{
+    public:
+        IndexDataManager(VulkanContext &ctx, size_t count);
+        ~IndexDataManager() = default;
+
+        void BindIndexBuffer(VkCommandBuffer cmd);
+        IndexRange AllocatePrimitive(const ScenePrimitive &prim);
+
+    private:
+        VulkanContext &mCtx;
+        size_t         mIndexSize;
+        Buffer         mIndexBuffer;
+        uint32_t       mAllocatedCount;
+    };
+
     struct Instance {
         SceneKey ObjectId;
         // This is used on BoundingBoxes to check visibility:
@@ -65,7 +87,7 @@ class BindlessPbrRenderer final : public IRenderer {
 
     class Drawable {
       public:
-        Drawable(VulkanContext &ctx, const ScenePrimitive &prim, const std::string &debugName);
+        Drawable(VulkanContext &ctx, IndexDataManager &manager, const ScenePrimitive &prim, const std::string &debugName);
         ~Drawable() = default;
 
         Drawable(const Drawable &)            = delete;
@@ -75,14 +97,13 @@ class BindlessPbrRenderer final : public IRenderer {
 
         bool EarlyBail(glm::mat4 viewProj);
         bool IsVisible(glm::mat4 viewProj, size_t instanceIdx);
-        void BindGeometryBuffers(VkCommandBuffer cmd);
         void Draw(VkCommandBuffer cmd);
 
       public:
         Buffer                VertexBuffer;
         uint32_t              VertexCount;
-        Buffer                IndexBuffer;
         uint32_t              IndexCount;
+        uint32_t              FirstIndex;
         VkDeviceAddress       VertexAddress;
         AABB                  Bbox;
         int32_t               MaterialIdx;
@@ -218,6 +239,8 @@ class BindlessPbrRenderer final : public IRenderer {
     std::map<SceneKey, Texture>     mTextures;
     std::map<SceneKey, int32_t>     mMaterials;
     std::map<DrawableKey, Drawable> mDrawables;
+
+    IndexDataManager mIndexDataManager;
 
     // More granular drawable subset for various tasks:
 

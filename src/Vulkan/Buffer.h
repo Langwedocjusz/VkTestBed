@@ -28,13 +28,14 @@ class Buffer {
     static Buffer MakeVertex(VulkanContext &ctx, const std::string &name, const OpaqueBuffer &buf);
     static Buffer MakeVertexStorage(VulkanContext &ctx, const std::string &name, const OpaqueBuffer &buf);
     static Buffer MakeIndex(VulkanContext &ctx, const std::string &name, const OpaqueBuffer &buf);
+    static Buffer MakeIndex(VulkanContext &ctx, const std::string &name, size_t size);
 
     // Buffer operations:
     void Upload(const void *data, VkDeviceSize size);
     // Will only worked on mapped buffers:
     void UploadMapped(const void *data, VkDeviceSize size);
 
-    static void CopyContents(VkCommandBuffer cmd, const Buffer &src, Buffer &dst, size_t size);
+    static void CopyContents(VkCommandBuffer cmd, const Buffer &src, Buffer &dst, size_t size, size_t offset = 0);
 
   public:
     struct Info {

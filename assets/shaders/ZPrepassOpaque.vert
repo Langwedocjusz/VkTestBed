@@ -18,9 +18,10 @@ layout(push_constant) uniform PushConstants {
 } uPushConstants;
 
 void main() {
-    Vertex vert = uPushConstants.VertBuff.Vertices[gl_VertexIndex];
+    VertexHeader head = GetVertexHeader(uPushConstants.VertBuff);
+    Vertex       vert = GetVertex(uPushConstants.VertBuff, gl_VertexIndex);
     
-    vec3 position = GetPosition(vert);
+    vec3 position = GetPosition(vert, head);
 
     mat4 MVP = uCamera.ViewProjection * uPushConstants.Model;
     

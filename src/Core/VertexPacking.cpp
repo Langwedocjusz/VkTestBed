@@ -186,18 +186,24 @@ static uint16_t PackUint8sToUint16(uint8_t high, uint8_t low)
 
 GeometryData VertexPacking::Encode(PrimitiveData &prim, Vertex::Layout vLayout)
 {
-    // Allocate memory:
+    // Allocate memory for geometry data:
     auto vertSize = Vertex::GetSize(vLayout);
-    size_t vertHeader = 0;
+    size_t vertHeaderSize = 0;
+
+    // If using vertex pulling reserve space for vertex buffer header:
+    struct VertexHeader{
+        glm::vec2 TexCenter;
+        glm::vec2 TexExtent;
+        glm::vec4 PosCenter;
+        glm::vec4 PosExtent;
+    };
 
     if (std::holds_alternative<Vertex::PullLayout>(vLayout))
     {
-        // TexCoord Center and Extent:
-        // 2 * vec2 == 4 * float == 16 bytes:
-        vertHeader = 16;
+        vertHeaderSize = sizeof(VertexHeader);
     }
 
-    const auto spec = GeometrySpec::BuildS<uint32_t>(vertSize, prim.VertexCount, prim.IndexCount, vertHeader);
+    const auto spec = GeometrySpec::BuildS<uint32_t>(vertSize, prim.VertexCount, prim.IndexCount, vertHeaderSize);
 
     auto geo = GeometryData(spec);
 
@@ -267,15 +273,15 @@ GeometryData VertexPacking::Encode(PrimitiveData &prim, Vertex::Layout vLayout)
         {
             case Vertex::PullLayout::Naive: {
                 // Write header:
-                vassert(vertHeader == sizeof(glm::vec2[2]));
+                auto header = new (geo.VertexData.Data) VertexHeader;
 
-                auto header = new (geo.VertexData.Data) glm::vec2[2];
-
-                header[0] = prim.TexBounds.Center;
-                header[1] = prim.TexBounds.Extent;
+                header->TexCenter = prim.TexBounds.Center;
+                header->TexExtent = prim.TexBounds.Extent;
+                header->PosCenter = glm::vec4(prim.BBox.Center, 0.0f);
+                header->PosExtent = glm::vec4(prim.BBox.Extent, 0.0f);
 
                 // Write vertex data:
-                auto data = new (geo.VertexData.Data + vertHeader) Vertex::PullNaive[prim.VertexCount];
+                auto data = new (geo.VertexData.Data + sizeof(VertexHeader)) Vertex::PullNaive[prim.VertexCount];
 
                 for (size_t vertIdx = 0; vertIdx < prim.VertexCount; vertIdx++)
                 {
@@ -292,15 +298,15 @@ GeometryData VertexPacking::Encode(PrimitiveData &prim, Vertex::Layout vLayout)
             }
             case Vertex::PullLayout::Compressed: {
                 // Write header:
-                vassert(vertHeader == sizeof(glm::vec2[2]));
+                auto header = new (geo.VertexData.Data) VertexHeader;
 
-                auto header = new (geo.VertexData.Data) glm::vec2[2];
-
-                header[0] = prim.TexBounds.Center;
-                header[1] = prim.TexBounds.Extent;
+                header->TexCenter = prim.TexBounds.Center;
+                header->TexExtent = prim.TexBounds.Extent;
+                header->PosCenter = glm::vec4(prim.BBox.Center, 0.0f);
+                header->PosExtent = glm::vec4(prim.BBox.Extent, 0.0f);
 
                 // Write vertex data:
-                auto data = new (geo.VertexData.Data + vertHeader) Vertex::PullCompressed[prim.VertexCount];
+                auto data = new (geo.VertexData.Data + sizeof(VertexHeader)) Vertex::PullCompressed[prim.VertexCount];
 
                 for (size_t vertIdx = 0; vertIdx < prim.VertexCount; vertIdx++)
                 {

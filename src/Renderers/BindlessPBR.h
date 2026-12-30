@@ -76,13 +76,8 @@ class BindlessPbrRenderer final : public IRenderer {
     };
 
     struct Instance {
-        SceneKey ObjectId;
-        // This is used on BoundingBoxes to check visibility:
+        SceneKey  ObjectId;
         glm::mat4 Transform;
-        // This includes potential position range remapping,
-        // dependent on used vertex compression, and is
-        // only supplied to final drawing shaders:
-        glm::mat4 TransformRaw;
     };
 
     class Drawable {

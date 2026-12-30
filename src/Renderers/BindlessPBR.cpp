@@ -777,7 +777,7 @@ void BindlessPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
     auto drawOpaque = [&](VkCommandBuffer cmd, glm::mat4 viewProj) {
         auto instanceCallback = [&](VkCommandBuffer cmd, Drawable &drawable, Instance &instance) {
             ShadowmapHandler::PCData data{
-                .LightMVP       = viewProj * instance.TransformRaw,
+                .LightMVP       = viewProj * instance.Transform,
                 .VertexBuffer   = drawable.VertexAddress,
                 .MaterialIdx    = drawable.MaterialIdx,
             };
@@ -793,7 +793,7 @@ void BindlessPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
         
         auto instanceCallback = [&](VkCommandBuffer cmd, Drawable &drawable, Instance &instance) {
             ShadowmapHandler::PCData data{
-                .LightMVP       = viewProj * instance.TransformRaw,
+                .LightMVP       = viewProj * instance.Transform,
                 .VertexBuffer   = drawable.VertexAddress,
                 .MaterialIdx    = drawable.MaterialIdx,
             };
@@ -842,7 +842,7 @@ void BindlessPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
 
             // clang-format off
             mZPrepassOpaquePipeline.PushConstants(cmd, PCData{
-                .Model        = instance.TransformRaw,
+                .Model        = instance.Transform,
                 .VertexBuffer = drawable.VertexAddress,
             });
             // clang-format on
@@ -868,7 +868,7 @@ void BindlessPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
 
             // clang-format off
             mZPrepassAlphaPipeline.PushConstants(cmd, PCData{
-                .Model           = instance.TransformRaw,
+                .Model           = instance.Transform,
                 .VertexBuffer    = drawable.VertexAddress,
                 .AlphaToCoverage = static_cast<int32_t>(mEnableAlphaToCoverage),
                 .MaterialIdx     = drawable.MaterialIdx,
@@ -933,7 +933,7 @@ void BindlessPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
         #pragma pack(pop)
         // clang-format off
         mMainPipeline.PushConstants(cmd, PCData{
-            .Model          = instance.TransformRaw,
+            .Model          = instance.Transform,
             .VertexBuffer   = drawable.VertexAddress,
             .MaterialIdx    = drawable.MaterialIdx,
         });
@@ -1035,7 +1035,7 @@ void BindlessPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedO
             //drawable.BindGeometryBuffers(cmd);
 
             // Push per-instance data:
-            auto &model = drawable.Instances.at(instanceId).TransformRaw;
+            auto &model = drawable.Instances.at(instanceId).Transform;
 
             // clang-format off
             mStencilPipeline.PushConstants(cmd, PCData{
@@ -1093,7 +1093,7 @@ void BindlessPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedO
             //drawable.BindGeometryBuffers(cmd);
 
             // Push per-instance data:
-            auto &model = drawable.Instances.at(instanceId).TransformRaw;
+            auto &model = drawable.Instances.at(instanceId).Transform;
 
             // clang-format off
             mOutlinePipeline.PushConstants(cmd, PCData{
@@ -1141,7 +1141,7 @@ void BindlessPbrRenderer::RenderObjectId(VkCommandBuffer cmd, float x, float y)
         };
         // clang-format off
         mObjectIdPipeline.PushConstants(cmd, PCData{
-            .Model          = viewProj * instance.TransformRaw,
+            .Model          = viewProj * instance.Transform,
             .VertexBuffer   = drawable.VertexAddress,
             .ObjectId       = instance.ObjectId,
             .MaterialIdx    = drawable.MaterialIdx,
@@ -1481,10 +1481,7 @@ void BindlessPbrRenderer::LoadObjects(const Scene &scene)
             auto &list = mObjectCache[objKey];
             list.emplace_back(drawableKey, drawable.Instances.size());
 
-            glm::mat4 base =
-                glm::translate(glm::mat4(1.0f), prim.BaseOffset) * glm::scale(glm::mat4(1.0f), prim.BaseScale);
-
-            drawable.Instances.emplace_back(objKey, obj.Transform, obj.Transform * base);
+            drawable.Instances.emplace_back(objKey, obj.Transform);
         }
     }
 }

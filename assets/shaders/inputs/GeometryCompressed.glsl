@@ -10,14 +10,48 @@ struct Vertex{
     uint16_t Tangent;
 };
 
+struct VertexHeader{
+    vec2 TexCenter;
+    vec2 TexExtent;
+    vec4 PosCenter;
+    vec4 PosExtent;
+};
+
 layout(buffer_reference, std430) readonly buffer VertexBuffer{
-    vec2   TexCenter;
-    vec2   TexExtent;
-	Vertex Vertices[];
+    VertexHeader Header;
+	Vertex       Vertices[];
 };
 
 const float normUint8  = 1.0 / 255.0;
 const float normUint16 = 1.0 / 65535.0;
+
+Vertex GetVertex(VertexBuffer buf, int vertexId)
+{
+    return buf.Vertices[vertexId];
+}
+
+VertexHeader GetVertexHeader(VertexBuffer buf)
+{
+    return buf.Header;
+}
+
+vec3 GetPosition(Vertex vert, VertexHeader header)
+{
+    vec3 position = normUint16 * vec3(vert.PositionX, vert.PositionY, vert.PositionZ);
+    position = 2.0 * position - 1.0;
+    position = header.PosExtent.xyz * position + header.PosCenter.xyz;
+
+    return position;
+}
+
+vec2 GetTexCoord(Vertex vert, VertexHeader header)
+{
+    vec2 texcoord = normUint16 * vec2(vert.TexCoordX, vert.TexCoordY);
+    texcoord = 2.0 * texcoord - 1.0;
+    texcoord = header.TexExtent * texcoord + header.TexCenter;
+
+    return texcoord;
+}
 
 vec3 OctahedralDecode(vec2 v2)
 {
@@ -36,6 +70,16 @@ vec3 OctahedralDecode(vec2 v2)
     return normalize(v);
 }
 
+vec3 GetNormal(Vertex vert)
+{
+    vec2 normal2 = normUint8 * vec2(vert.Normal >> 8, vert.Normal & 0xFF);
+    normal2 = 2.0 * normal2 - 1.0;
+
+    vec3 normal = OctahedralDecode(normal2);
+
+    return normal;
+}
+
 vec3 RodriguezDecode(vec3 normal, float tanAngle)
 {
     // Reconstruct reference tangent direction:
@@ -50,32 +94,6 @@ vec3 RodriguezDecode(vec3 normal, float tanAngle)
     vec3 tangent = cos(tanAngle) * refTan  + sin(tanAngle) * cross(normal, refTan);
 
     return tangent;
-}
-
-vec3 GetPosition(Vertex vert)
-{
-    vec3 position = normUint16 * vec3(vert.PositionX, vert.PositionY, vert.PositionZ);
-    position = 2.0 * position - 1.0;
-
-    return position;
-}
-
-vec2 GetTexCoord(Vertex vert)
-{
-    vec2 texcoord = normUint16 * vec2(vert.TexCoordX, vert.TexCoordY);
-    texcoord = 2.0 * texcoord - 1.0;
-
-    return texcoord;
-}
-
-vec3 GetNormal(Vertex vert)
-{
-    vec2 normal2 = normUint8 * vec2(vert.Normal >> 8, vert.Normal & 0xFF);
-    normal2 = 2.0 * normal2 - 1.0;
-
-    vec3 normal = OctahedralDecode(normal2);
-
-    return normal;
 }
 
 vec4 GetTangent(Vertex vert, vec3 normal)

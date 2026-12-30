@@ -16,13 +16,11 @@ layout(push_constant) uniform constants {
 } uPushConstants;
 
 void main() {
-    Vertex vert = uPushConstants.VertBuff.Vertices[gl_VertexIndex];
+    VertexHeader head = GetVertexHeader(uPushConstants.VertBuff);
+    Vertex       vert = GetVertex(uPushConstants.VertBuff, gl_VertexIndex);
     
-    vec3 position = GetPosition(vert);
-    vec2 texcoord = GetTexCoord(vert);
-
-    texcoord *= uPushConstants.VertBuff.TexExtent;
-    texcoord += uPushConstants.VertBuff.TexCenter;
+    vec3 position = GetPosition(vert, head);
+    vec2 texcoord = GetTexCoord(vert, head);
 
     vOut.TexCoord = texcoord;
     

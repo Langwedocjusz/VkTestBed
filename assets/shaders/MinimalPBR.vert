@@ -37,15 +37,13 @@ mat3 Adjugate(mat4 m)
 void main() {
     mat4 MVP = uCamera.ViewProjection * uPushConstants.Model;
     
-    Vertex vert = uPushConstants.VertBuff.Vertices[gl_VertexIndex];
+    VertexHeader head = GetVertexHeader(uPushConstants.VertBuff);
+    Vertex       vert = GetVertex(uPushConstants.VertBuff, gl_VertexIndex);
     
-    vec3 position = GetPosition(vert);
-    vec2 texcoord = GetTexCoord(vert);
+    vec3 position = GetPosition(vert, head);
+    vec2 texcoord = GetTexCoord(vert, head);
     vec3 normal   = GetNormal(vert);
     vec4 tangent  = GetTangent(vert, normal);
-
-    texcoord *= uPushConstants.VertBuff.TexExtent;
-    texcoord += uPushConstants.VertBuff.TexCenter;
 
     normal = normalize(Adjugate(uPushConstants.Model) * normal);
     

@@ -1,5 +1,9 @@
 #extension GL_EXT_buffer_reference : require
 
+// In this case the functions are totaly trivial and superfluous,
+// but I want to have a consistent API between this and the
+// compressed variant:
+
 struct Vertex {
 	vec3 Position;
 	float TexCoordX;
@@ -8,20 +12,31 @@ struct Vertex {
 	vec4 Tangent;
 }; 
 
+struct VertexHeader{
+    // NOTE: GLSL Doesn't allow 
+    int DummyVariable;
+};
+
 layout(buffer_reference, std430) readonly buffer VertexBuffer{ 
 	Vertex Vertices[];
 };
 
-// In this case the functions are totaly trivial and superfluous,
-// but I want to have a consistend api between this and the
-// compressed variants.
+Vertex GetVertex(VertexBuffer buf, int vertexId)
+{
+    return buf.Vertices[vertexId];
+}
 
-vec3 GetPosition(Vertex vert)
+VertexHeader GetVertexHeader(VertexBuffer buf)
+{
+    return VertexHeader(0);
+}
+
+vec3 GetPosition(Vertex vert, VertexHeader header)
 {
     return vert.Position;
 }
 
-vec2 GetTexCoord(Vertex vert)
+vec2 GetTexCoord(Vertex vert, VertexHeader header)
 {
     return vec2(vert.TexCoordX, vert.TexCoordY);
 }

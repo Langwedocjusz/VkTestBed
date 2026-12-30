@@ -663,7 +663,7 @@ void MinimalPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
 
         auto instanceCallback = [&](VkCommandBuffer cmd, Drawable &drawable, Instance &instance) {
             ShadowmapHandler::PCData data{
-                .LightMVP       = viewProj * instance.TransformRaw,
+                .LightMVP       = viewProj * instance.Transform,
                 .VertexBuffer   = drawable.VertexAddress,
                 .MaterialIdx    = 0,
             };
@@ -682,7 +682,7 @@ void MinimalPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
 
         auto instanceCallback = [&](VkCommandBuffer cmd, Drawable &drawable, Instance &instance) {
             ShadowmapHandler::PCData data{
-                .LightMVP       = viewProj * instance.TransformRaw,
+                .LightMVP       = viewProj * instance.Transform,
                 .VertexBuffer   = drawable.VertexAddress,
                 .MaterialIdx    = 0,
             };
@@ -733,7 +733,7 @@ void MinimalPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
 
             // clang-format off
             mZPrepassOpaquePipeline.PushConstants(cmd, PCData{
-                .Model        = instance.TransformRaw,
+                .Model        = instance.Transform,
                 .VertexBuffer = drawable.VertexAddress,
             });
             // clang-format on
@@ -766,7 +766,7 @@ void MinimalPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
 
             // clang-format off
             mZPrepassAlphaPipeline.PushConstants(cmd, PCData{
-                .Model           = instance.TransformRaw,
+                .Model           = instance.Transform,
                 .VertexBuffer    = drawable.VertexAddress,
                 .AlphaToCoverage = static_cast<int32_t>(mEnableAlphaToCoverage),
             });
@@ -830,7 +830,7 @@ void MinimalPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
         };
         // clang-format off
         mMainPipeline.PushConstants(cmd, PCData{
-            .Model          = instance.TransformRaw,
+            .Model          = instance.Transform,
             .VertexBuffer   = drawable.VertexAddress,
         });
         // clang-format on
@@ -928,7 +928,7 @@ void MinimalPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedOb
             mStencilPipeline.BindDescriptorSet(cmd, material.DescriptorSet, 1);
 
             // Push per-instance data:
-            auto &model = drawable.Instances.at(instanceId).TransformRaw;
+            auto &model = drawable.Instances.at(instanceId).Transform;
 
             // clang-format off
             mStencilPipeline.PushConstants(cmd, PCData{
@@ -985,7 +985,7 @@ void MinimalPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedOb
             mOutlinePipeline.BindDescriptorSet(cmd, material.DescriptorSet, 1);
 
             // Push per-instance data:
-            auto &model = drawable.Instances.at(instanceId).TransformRaw;
+            auto &model = drawable.Instances.at(instanceId).Transform;
 
             // clang-format off
             mOutlinePipeline.PushConstants(cmd, PCData{
@@ -1034,7 +1034,7 @@ void MinimalPbrRenderer::RenderObjectId(VkCommandBuffer cmd, float x, float y)
         };
         // clang-format off
         mObjectIdPipeline.PushConstants(cmd, PCData{
-            .Model          = viewProj * instance.TransformRaw,
+            .Model          = viewProj * instance.Transform,
             .VertexBuffer   = drawable.VertexAddress,
             .ObjectId       = instance.ObjectId,
         });
@@ -1362,10 +1362,7 @@ void MinimalPbrRenderer::LoadObjects(const Scene &scene)
             auto &list = mObjectCache[objKey];
             list.emplace_back(drawableKey, drawable.Instances.size());
 
-            glm::mat4 base =
-                glm::translate(glm::mat4(1.0f), prim.BaseOffset) * glm::scale(glm::mat4(1.0f), prim.BaseScale);
-
-            drawable.Instances.emplace_back(objKey, obj.Transform, obj.Transform * base);
+            drawable.Instances.emplace_back(objKey, obj.Transform);
         }
     }
 }

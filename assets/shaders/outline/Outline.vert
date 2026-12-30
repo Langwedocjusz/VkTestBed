@@ -34,14 +34,12 @@ mat3 Adjugate(mat4 m)
 void main() {
     const float outlineFactor = 0.01;
 
-    Vertex vert = uPushConstants.VertBuff.Vertices[gl_VertexIndex];
+    VertexHeader head = GetVertexHeader(uPushConstants.VertBuff);
+    Vertex       vert = GetVertex(uPushConstants.VertBuff, gl_VertexIndex);
 
-    vec3 position3 = GetPosition(vert);
-    vec2 texcoord = GetTexCoord(vert);
-    vec3 normal = GetNormal(vert);
-
-    texcoord *= uPushConstants.VertBuff.TexExtent;
-    texcoord += uPushConstants.VertBuff.TexCenter;
+    vec3 position3 = GetPosition(vert, head);
+    vec2 texcoord  = GetTexCoord(vert, head);
+    vec3 normal    = GetNormal(vert);
 
     normal = normalize(Adjugate(uPushConstants.Model) * normal);
 

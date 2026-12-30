@@ -155,7 +155,9 @@ void ShaderManager::CallCompiler(const ShaderSource &src, const Path &dst)
     auto srcPathStr = (mSourceDir / src.Path).String();
     auto dstPathStr = dst.String();
 
-    std::string cmd = "glslc --target-env=vulkan1.3 ";
+    // NOTE: -g appends source level debug info,
+    // which can be consumed for example by nsight graphics:
+    std::string cmd = "glslc --target-env=vulkan1.3 -g ";
     
     for (const auto &define : src.Defines)
     {

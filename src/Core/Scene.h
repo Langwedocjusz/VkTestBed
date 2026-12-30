@@ -27,14 +27,6 @@ class SceneKeyGenerator {
 struct ScenePrimitive {
     GeometryData            Data;
     std::optional<SceneKey> Material;
-    // When using compressed vertex formats its convenient to
-    // have vertex positions always be in [0,1] range for quantization.
-    // To maintaint object shapes the mapping to original range
-    // has to be stored somewhere. Hence when dealing with
-    // compressed formats the walues below are used to alter
-    // the model matrices of objects.
-    glm::vec3 BaseOffset = glm::vec3(0.0f);
-    glm::vec3 BaseScale  = glm::vec3(1.0f);
 };
 
 struct SceneMesh {

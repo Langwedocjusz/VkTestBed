@@ -187,11 +187,11 @@ static uint16_t PackUint8sToUint16(uint8_t high, uint8_t low)
 GeometryData VertexPacking::Encode(PrimitiveData &prim, Vertex::Layout vLayout)
 {
     // Allocate memory for geometry data:
-    auto vertSize = Vertex::GetSize(vLayout);
+    auto   vertSize       = Vertex::GetSize(vLayout);
     size_t vertHeaderSize = 0;
 
     // If using vertex pulling reserve space for vertex buffer header:
-    struct VertexHeader{
+    struct VertexHeader {
         glm::vec2 TexCenter;
         glm::vec2 TexExtent;
         glm::vec4 PosCenter;

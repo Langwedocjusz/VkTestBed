@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Buffer.h"
 #include "Image.h"
 
 #include "volk.h"
@@ -120,4 +121,16 @@ struct LayoutTransitionInfo {
 };
 
 void ImageLayoutCoarse(VkCommandBuffer cmd, LayoutTransitionInfo info);
+
+// Buffer barriers:
+
+// To synchronize zero fill after indirect calls:
+void ReadToFill(VkCommandBuffer cmd, Buffer &buffer);
+
+// To synchronize zero fill (reset) with compute culling:
+void FillToCull(VkCommandBuffer cmd, Buffer &buffer);
+
+// To synchronize compute shader write to indirect/ssbo buffer
+// before it is used by main rendering passes:
+void CullToIndirectSSBO(VkCommandBuffer cmd, Buffer &buffer);
 } // namespace barrier

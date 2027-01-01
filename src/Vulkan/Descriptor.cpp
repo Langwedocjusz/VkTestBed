@@ -9,7 +9,6 @@
 
 #include <cstdint>
 #include <ranges>
-#include <vulkan/vulkan_core.h>
 
 static std::vector<VkDescriptorPoolSize> GetRawPoolSizes(Descriptor::PoolCounts &counts)
 {
@@ -43,9 +42,7 @@ DescriptorSetLayoutBuilder::DescriptorSetLayoutBuilder(std::string_view debugNam
 {
 }
 
-void DescriptorSetLayoutBuilder::AddBinding(
-    uint32_t binding, VkDescriptorType type, uint32_t stages, uint32_t count
-)
+void DescriptorSetLayoutBuilder::AddBinding(uint32_t binding, VkDescriptorType type, uint32_t stages, uint32_t count)
 {
     VkDescriptorSetLayoutBinding layoutBinding{};
     layoutBinding.binding         = binding;
@@ -236,7 +233,9 @@ std::vector<VkDescriptorSet> Descriptor::Allocate(
     return descriptorSets;
 }
 
-VkDescriptorSet Descriptor::AllocateBindless(VulkanContext &ctx, VkDescriptorPool pool, VkDescriptorSetLayout &layout, uint32_t variableCount)
+VkDescriptorSet Descriptor::AllocateBindless(
+    VulkanContext &ctx, VkDescriptorPool pool, VkDescriptorSetLayout &layout, uint32_t variableCount
+)
 {
     VkDescriptorSetVariableDescriptorCountAllocateInfoEXT variableInfo{};
     variableInfo.sType              = VK_STRUCTURE_TYPE_DESCRIPTOR_SET_VARIABLE_DESCRIPTOR_COUNT_ALLOCATE_INFO;

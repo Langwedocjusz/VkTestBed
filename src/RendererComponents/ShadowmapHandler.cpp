@@ -155,7 +155,7 @@ void ShadowmapHandler::RebuildPipelines(const PipelineInfo &info)
             .DepthFormat  = ShadowmapFormat,
             .DepthTest    = true,
             .DynamicState = {VK_DYNAMIC_STATE_CULL_MODE},
-        }
+    }
     );
 
     mAlphaPipeline.Rebuild(
@@ -170,7 +170,7 @@ void ShadowmapHandler::RebuildPipelines(const PipelineInfo &info)
             .DepthTest           = true,
             .DynamicState        = {VK_DYNAMIC_STATE_CULL_MODE},
             .DescriptorOverrides = {{0, info.MaterialDSLayout}},
-        }
+    }
     );
 
     auto debugInput = VertexInputInfo{
@@ -194,7 +194,7 @@ void ShadowmapHandler::RebuildPipelines(const PipelineInfo &info)
             .DepthTest      = true,
             .Blending       = true,
             .SampleCount    = info.CurrentMultisampling,
-        }
+    }
     );
 }
 

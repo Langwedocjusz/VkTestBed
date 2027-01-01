@@ -82,7 +82,7 @@ class MinimalPbrRenderer final : public IRenderer {
         uint32_t              IndexCount;
         VkDeviceAddress       VertexAddress;
         AABB                  Bbox;
-        SceneKey              MaterialKey     = 0;
+        SceneKey              MaterialKey = 0;
         std::vector<Instance> Instances;
     };
 

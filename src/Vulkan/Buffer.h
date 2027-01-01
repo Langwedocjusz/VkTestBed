@@ -5,6 +5,7 @@
 
 #include "volk.h"
 
+#include <optional>
 #include <string>
 
 class Buffer {
@@ -51,10 +52,11 @@ class Buffer {
     };
 
   public:
-    VkBuffer          Handle;
-    VkDeviceSize      Size;
-    VmaAllocation     Allocation;
-    VmaAllocationInfo AllocInfo;
+    VkBuffer                       Handle;
+    VkDeviceSize                   Size;
+    VmaAllocation                  Allocation;
+    VmaAllocationInfo              AllocInfo;
+    std::optional<VkDeviceAddress> Address;
 
   private:
     VulkanContext &mCtx;

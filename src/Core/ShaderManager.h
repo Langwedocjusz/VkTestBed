@@ -4,8 +4,8 @@
 #include "Shader.h"
 
 #include <map>
-#include <set>
 #include <memory>
+#include <set>
 
 namespace efsw
 {
@@ -17,7 +17,7 @@ class UpdateListener;
 struct ShaderSource {
     std::string           Path;
     std::set<std::string> Defines;
-    
+
     auto operator<=>(const ShaderSource &) const = default;
 };
 

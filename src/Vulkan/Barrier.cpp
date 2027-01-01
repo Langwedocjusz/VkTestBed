@@ -5,7 +5,7 @@
 
 #include "volk.h"
 
-// Small utility to make writing the rest of those less painful:
+// Small utilities to make writing the rest of those less painful:
 static void ImageBarrier(VkCommandBuffer cmd, VkImageMemoryBarrier2 barrier)
 {
     VkDependencyInfo depInfo{};
@@ -16,6 +16,74 @@ static void ImageBarrier(VkCommandBuffer cmd, VkImageMemoryBarrier2 barrier)
     depInfo.pImageMemoryBarriers    = &barrier;
 
     vkCmdPipelineBarrier2(cmd, &depInfo);
+}
+
+static void BufferBarrier(VkCommandBuffer cmd, VkBufferMemoryBarrier2 barrier)
+{
+    VkDependencyInfo depInfo{};
+    depInfo.sType = VK_STRUCTURE_TYPE_DEPENDENCY_INFO;
+    depInfo.pNext = nullptr;
+
+    depInfo.bufferMemoryBarrierCount = 1;
+    depInfo.pBufferMemoryBarriers = &barrier;
+
+    vkCmdPipelineBarrier2(cmd, &depInfo);
+}
+
+
+void barrier::ReadToFill(VkCommandBuffer cmd, Buffer &buffer)
+{
+    VkBufferMemoryBarrier2 barrier{};
+    barrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2;
+
+    barrier.srcStageMask  = VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT;
+    barrier.srcAccessMask = VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT | VK_ACCESS_2_SHADER_READ_BIT;
+
+    barrier.dstStageMask  = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+    barrier.dstAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+
+    barrier.buffer = buffer.Handle;
+    barrier.offset = 0;
+    barrier.size   = buffer.Size;
+
+    BufferBarrier(cmd, barrier);
+}
+
+void barrier::FillToCull(VkCommandBuffer cmd, Buffer &buffer)
+{
+    VkBufferMemoryBarrier2 barrier{};
+    barrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2;
+
+    barrier.srcStageMask  = VK_PIPELINE_STAGE_2_TRANSFER_BIT;
+    barrier.srcAccessMask = VK_ACCESS_2_TRANSFER_WRITE_BIT;
+
+    barrier.dstStageMask  = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+    barrier.dstAccessMask = VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_SHADER_WRITE_BIT;
+
+    barrier.buffer = buffer.Handle;
+    barrier.offset = 0;
+    barrier.size   = buffer.Size;
+
+    BufferBarrier(cmd, barrier);
+}
+
+void barrier::CullToIndirectSSBO(VkCommandBuffer cmd, Buffer &buffer)
+{
+    VkBufferMemoryBarrier2 barrier{};
+    barrier.sType = VK_STRUCTURE_TYPE_BUFFER_MEMORY_BARRIER_2;
+
+    // TODO: The bounds here could probably be tighter.
+    barrier.srcStageMask  = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+    barrier.srcAccessMask = VK_ACCESS_2_SHADER_WRITE_BIT;
+
+    barrier.dstStageMask = VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT | VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT;
+    barrier.dstAccessMask = VK_ACCESS_2_SHADER_READ_BIT | VK_ACCESS_2_INDIRECT_COMMAND_READ_BIT;
+
+    barrier.buffer = buffer.Handle;
+    barrier.offset = 0;
+    barrier.size   = buffer.Size;
+
+    BufferBarrier(cmd, barrier);
 }
 
 void barrier::SwapchainToBlitDST(VkCommandBuffer cmd, VkImage image)

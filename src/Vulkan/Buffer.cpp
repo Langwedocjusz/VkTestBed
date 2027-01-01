@@ -27,6 +27,18 @@ Buffer::Buffer(VulkanContext &ctx, const Buffer::Info &info)
     vmaCreateBuffer(ctx.Allocator, &bufferInfo, &allocCreateInfo, &Handle, &Allocation, &AllocInfo);
 
     vkutils::SetDebugName(ctx, VK_OBJECT_TYPE_BUFFER, Handle, info.Name);
+
+    // If usage flags include device address - retrieve it:
+    if (info.Usage & VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT)
+    {
+        VkBufferDeviceAddressInfo addressInfo{
+            .sType  = VK_STRUCTURE_TYPE_BUFFER_DEVICE_ADDRESS_INFO,
+            .pNext  = nullptr,
+            .buffer = Handle,
+        };
+    
+        Address = vkGetBufferDeviceAddress(mCtx.Device, &addressInfo);
+    }
 }
 
 Buffer::~Buffer()
@@ -39,12 +51,14 @@ Buffer::Buffer(Buffer &&other) noexcept
     , Size(other.Size)
     , Allocation(other.Allocation)
     , AllocInfo(other.AllocInfo)
+    , Address(other.Address)
     , mCtx(other.mCtx)
 {
     other.Handle     = {};
     other.Size       = {};
     other.Allocation = {};
     other.AllocInfo  = {};
+    other.Address    = {};
 }
 
 Buffer &Buffer::operator=(Buffer &&other) noexcept
@@ -55,6 +69,7 @@ Buffer &Buffer::operator=(Buffer &&other) noexcept
         std::swap(Size, other.Size);
         std::swap(Allocation, other.Allocation);
         std::swap(AllocInfo, other.AllocInfo);
+        std::swap(Address, other.Address);
     }
     return *this;
 }

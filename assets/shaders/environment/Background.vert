@@ -1,4 +1,4 @@
-#version 450
+#version 460
 
 layout(location = 0) out VertexData {
     vec2 TexCoord;

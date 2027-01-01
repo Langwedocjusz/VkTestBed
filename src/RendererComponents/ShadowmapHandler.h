@@ -55,20 +55,20 @@ class ShadowmapHandler {
     template <typename OpaqueFn, typename AlphaFn>
     void DrawShadowmaps(VkCommandBuffer cmd, OpaqueFn drawOpaque, AlphaFn drawAlpha);
 
-    // For building drawing functions in the renderer:
+// For building drawing functions in the renderer:
 
-    // Push-constant struct for shadowmap-rendering pipelines:
-    // Includes (pre-multiplied by model) MVP matrix,
-    // device address of the vertex buffer (vertex pulling mode),
-    // and texture bounds of the given material, needed for
-    // alpha testing.
-    #pragma pack(push, 4)
+// Push-constant struct for shadowmap-rendering pipelines:
+// Includes (pre-multiplied by model) MVP matrix,
+// device address of the vertex buffer (vertex pulling mode),
+// and texture bounds of the given material, needed for
+// alpha testing.
+#pragma pack(push, 4)
     struct PCData {
         glm::mat4       LightMVP;
         VkDeviceAddress VertexBuffer;
         int32_t         MaterialIdx;
     };
-    #pragma pack(pop)
+#pragma pack(pop)
 
     // This variant is for fully opaque geometry:
     void PushConstantOpaque(VkCommandBuffer cmd, PCData &data);

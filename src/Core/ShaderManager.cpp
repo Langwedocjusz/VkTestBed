@@ -158,7 +158,7 @@ void ShaderManager::CallCompiler(const ShaderSource &src, const Path &dst)
     // NOTE: -g appends source level debug info,
     // which can be consumed for example by nsight graphics:
     std::string cmd = "glslc --target-env=vulkan1.3 -g ";
-    
+
     for (const auto &define : src.Defines)
     {
         cmd += "-D";
@@ -167,7 +167,7 @@ void ShaderManager::CallCompiler(const ShaderSource &src, const Path &dst)
     }
 
     cmd += srcPathStr;
-    cmd += " -o "; 
+    cmd += " -o ";
     cmd += dstPathStr;
 
     // TODO: maybe figure out a nicer way to do this:
@@ -184,12 +184,12 @@ Path ShaderManager::GetDstPath(const ShaderSource &src)
     auto relParentPath = parentPath.Relative(mSourceDir);
 
     std::string filename = srcPath.Filename();
-    
+
     for (const auto &define : src.Defines)
     {
         filename += define;
     }
-    
+
     filename += ".spv";
 
     return mBytecodeDir / relParentPath / filename;

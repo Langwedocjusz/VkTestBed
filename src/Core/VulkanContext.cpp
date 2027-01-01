@@ -56,6 +56,7 @@ VulkanContext::VulkanContext(SystemWindow &window)
 
     VkPhysicalDeviceVulkan11Features features11{};
     features11.storageBuffer16BitAccess = true;
+    features11.shaderDrawParameters     = true;
 
     VkPhysicalDeviceVulkan12Features features12{};
     features12.scalarBlockLayout                            = true;
@@ -68,6 +69,7 @@ VulkanContext::VulkanContext(SystemWindow &window)
     features12.descriptorBindingUpdateUnusedWhilePending    = true;
     features12.descriptorBindingPartiallyBound              = true;
     features12.descriptorBindingVariableDescriptorCount     = true;
+    features12.drawIndirectCount                            = true;
 
     VkPhysicalDeviceVulkan13Features features13{};
     features13.dynamicRendering               = true;

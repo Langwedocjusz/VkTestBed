@@ -1,0 +1,139 @@
+#version 460
+
+#extension GL_GOOGLE_include_directive : require
+#extension GL_EXT_scalar_block_layout : require
+#extension GL_EXT_buffer_reference : require
+
+#define VERTEX_COMPRESSED
+#include "inputs/Geometry.glsl"
+
+layout (local_size_x = 64, local_size_y = 1, local_size_z = 1) in;
+
+
+struct PrimitiveData{
+    vec3         BBoxCenter;
+    uint         FirstIndex;
+    vec3         BBoxExtent;
+    uint         IndexCount;
+    VertexBuffer VertBuff;
+    int          MaterialIdx;
+    uint         Padding;
+};
+
+struct InstanceData{
+    mat4 Transform;
+    uint PrimitiveIdx;
+    uint Padding[3];
+};
+
+struct DrawData{
+    mat4         Transform;
+    VertexBuffer VertBuff;
+    int          MaterialIdx;
+    uint         IndexCount;
+    uint         InstanceCount;
+    uint         FirstIndex;
+    int          VertexOffset;
+    uint         FirstInstance;
+};
+
+
+layout(buffer_reference, std430) readonly buffer PrimitiveBuffer{
+    PrimitiveData Data[];
+};
+
+layout(buffer_reference, std430) readonly buffer InstanceBuffer{
+    InstanceData Data[];
+};
+
+layout(buffer_reference, std430) writeonly buffer DrawBuffer{
+    DrawData Data[];
+};
+
+layout(buffer_reference, std430) buffer CountBuffer{
+    int Counts[3];
+};
+
+
+layout(push_constant) uniform PushConstants {
+    mat4 ViewProjection;
+    PrimitiveBuffer PrimBuf;
+    InstanceBuffer  InstBuf;
+    DrawBuffer      DrawBuf;
+    CountBuffer     CountBuf;
+    int             DrawableType;
+    int             InstanceCount;
+    uint            Padding[2];
+} uPushConstants;
+
+
+bool IsVisible(vec3 BBoxCenter, vec3 BBoxExtent, mat4 Transform);
+
+void main()
+{
+    uint instanceIdx = gl_GlobalInvocationID.x;
+
+    if (instanceIdx >= uPushConstants.InstanceCount)
+    {
+        return;
+    }
+    
+    InstanceData  instanceData = uPushConstants.InstBuf.Data[instanceIdx];
+    PrimitiveData primData     = uPushConstants.PrimBuf.Data[instanceData.PrimitiveIdx];
+
+    if (IsVisible(primData.BBoxCenter, primData.BBoxExtent, instanceData.Transform))
+    {
+        int         type        = uPushConstants.DrawableType;
+        CountBuffer countBuffer = uPushConstants.CountBuf;
+
+        uint drawIdx = atomicAdd(countBuffer.Counts[type], 1);
+
+        uPushConstants.DrawBuf.Data[drawIdx] = DrawData(
+            instanceData.Transform,
+            primData.VertBuff,
+            primData.MaterialIdx,
+            primData.IndexCount,
+            1,
+            primData.FirstIndex,
+            0,
+            0
+        );
+    }
+}
+
+bool IsVisible(vec3 BBoxCenter, vec3 BBoxExtent, mat4 modelTransform)
+{
+    vec4 corners[8] = vec4[8](
+        vec4(BBoxCenter + vec3(-1,-1,-1) * BBoxExtent, 1.0),
+        vec4(BBoxCenter + vec3(-1,-1, 1) * BBoxExtent, 1.0),
+        vec4(BBoxCenter + vec3(-1, 1,-1) * BBoxExtent, 1.0),
+        vec4(BBoxCenter + vec3(-1, 1, 1) * BBoxExtent, 1.0),
+        vec4(BBoxCenter + vec3( 1,-1,-1) * BBoxExtent, 1.0),
+        vec4(BBoxCenter + vec3( 1,-1, 1) * BBoxExtent, 1.0),
+        vec4(BBoxCenter + vec3( 1, 1,-1) * BBoxExtent, 1.0),
+        vec4(BBoxCenter + vec3( 1, 1, 1) * BBoxExtent, 1.0)
+    );
+
+    mat4 MVP = uPushConstants.ViewProjection * modelTransform;
+
+    bool allFront = true;
+    bool allBack  = true;
+    bool allLeft  = true;
+    bool allRight = true;
+    bool allUp    = true;
+    bool allDown  = true;
+
+    for (int i=0; i<8; i++)
+    {
+        vec4 corner = MVP * corners[i];
+
+        allFront = allFront && (corner.z >  corner.w);
+        allBack  = allBack  && (corner.z <  0.0     );
+        allLeft  = allLeft  && (corner.x < -corner.w);
+        allRight = allRight && (corner.x >  corner.w);
+        allUp    = allUp    && (corner.y >  corner.w);
+        allDown  = allDown  && (corner.y < -corner.w);
+    }
+
+    return !(allFront || allBack || allLeft || allRight || allUp || allDown);
+}

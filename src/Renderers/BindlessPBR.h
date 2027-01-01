@@ -53,22 +53,22 @@ class BindlessPbrRenderer final : public IRenderer {
         glm::vec4         TranslucentColor = glm::vec4(0.0f);
     };
 
-    struct IndexRange{
+    struct IndexRange {
         uint32_t First = 0;
         uint32_t Count = 0;
     };
 
     // TODO: Currenlty just basic arena.
     // Should move to a free-list based allocator.
-    class IndexDataManager{
-    public:
+    class IndexDataManager {
+      public:
         IndexDataManager(VulkanContext &ctx, size_t count);
         ~IndexDataManager() = default;
 
-        void BindIndexBuffer(VkCommandBuffer cmd);
+        void       BindIndexBuffer(VkCommandBuffer cmd);
         IndexRange AllocatePrimitive(const ScenePrimitive &prim);
 
-    private:
+      private:
         VulkanContext &mCtx;
         size_t         mIndexSize;
         Buffer         mIndexBuffer;
@@ -82,7 +82,9 @@ class BindlessPbrRenderer final : public IRenderer {
 
     class Drawable {
       public:
-        Drawable(VulkanContext &ctx, IndexDataManager &manager, const ScenePrimitive &prim, const std::string &debugName);
+        Drawable(
+            VulkanContext &ctx, IndexDataManager &manager, const ScenePrimitive &prim, const std::string &debugName
+        );
         ~Drawable() = default;
 
         Drawable(const Drawable &)            = delete;
@@ -120,6 +122,8 @@ class BindlessPbrRenderer final : public IRenderer {
     void LoadMeshMaterials(const Scene &scene);
     void LoadObjects(const Scene &scene);
 
+    void PrepareIndirectDraws(VkCommandBuffer cmd, Buffer &primBuf, Buffer &instBuf, Buffer &drawBuf, Buffer &countBuf, int32_t drawableType, int32_t instanceCount);
+    void MainVisibilityPass(VkCommandBuffer cmd, DrawStats &stats);
     void ShadowPass(VkCommandBuffer cmd, DrawStats &stats);
     void Prepass(VkCommandBuffer cmd, DrawStats &stats);
     void MainPass(VkCommandBuffer cmd, DrawStats &stats);
@@ -134,14 +138,12 @@ class BindlessPbrRenderer final : public IRenderer {
         VkCommandBuffer cmd, Drawable &drawable, glm::mat4 viewProj, InstanceFn instanceCallback, DrawStats &stats
     );
 
-    template <typename InstanceFn>
-    void DrawOpaque(VkCommandBuffer cmd, glm::mat4 viewProj, InstanceFn instanceCallback, DrawStats &stats);
+    void DrawOpaque(VkCommandBuffer cmd);
+    void DrawMasked(VkCommandBuffer cmd);
+    void DrawBlended(VkCommandBuffer cmd);
 
-    template <typename InstanceFn>
-    void DrawMasked(VkCommandBuffer cmd, glm::mat4 viewProj, InstanceFn instanceCallback, DrawStats &stats);
-
-    template <typename InstanceFn>
-    void DrawBlended(VkCommandBuffer cmd, glm::mat4 viewProj, InstanceFn instanceCallback, DrawStats &stats);
+    void UpdatePrimitiveBuffers();
+    void UpdateInstanceBuffers();
 
   private:
     // Various render targets:
@@ -174,7 +176,9 @@ class BindlessPbrRenderer final : public IRenderer {
     float                 mInternalResolutionScale    = 1.0f;
     VkSampleCountFlagBits mMultisample                = VK_SAMPLE_COUNT_4_BIT;
 
-    // Graphics pipelines:
+    // Pipelines:
+    ComputePipeline mCullPipeline;
+
     GraphicsPipeline mZPrepassOpaquePipeline;
     GraphicsPipeline mZPrepassAlphaPipeline;
     GraphicsPipeline mMainPipeline;
@@ -231,11 +235,12 @@ class BindlessPbrRenderer final : public IRenderer {
     std::optional<Texture> mDefaultNormal;
 
     // Containers into which scene resources are loaded:
+    static constexpr size_t IndexBufferCapacity = 10000000;
+    IndexDataManager        mIndexDataManager;
+
     std::map<SceneKey, Texture>     mTextures;
     std::map<SceneKey, int32_t>     mMaterials;
     std::map<DrawableKey, Drawable> mDrawables;
-
-    IndexDataManager mIndexDataManager;
 
     // More granular drawable subset for various tasks:
 
@@ -249,6 +254,53 @@ class BindlessPbrRenderer final : public IRenderer {
     std::vector<DrawableKey> mOpaqueDrawableKeys;
     std::vector<DrawableKey> mMaskedDrawableKeys;
     std::vector<DrawableKey> mBlendedDrawableKeys;
+
+    int32_t mInstanceCountOpaque  = 0;
+    int32_t mInstanceCountMasked  = 0;
+    int32_t mInstanceCountBlended = 0;
+
+    // TODO: Totally ad-hoc
+    static constexpr uint32_t PrimitiveBufferCapacity = 10000;
+    static constexpr uint32_t InstanceBufferCapacity  = 10000;
+    static constexpr uint32_t DrawBufferCapacity      = 10000;
+
+    // NOTE: Weird interleaving for std430 layout compliance:
+    struct PerPrimitiveData {
+        glm::vec3       BBoxCenter;
+        uint32_t        FirstIndex;
+        glm::vec3       BBoxExtent;
+        uint32_t        IndexCount;
+        VkDeviceAddress VertexBufferAddress;
+        int32_t         MaterialIdx;
+        uint32_t        Padding;
+    };
+
+    struct PerInstanceData {
+        glm::mat4                Transform;
+        uint32_t                 PrimitiveIdx;
+        std::array<uint32_t, 3>  Padding;
+    };
+
+    struct PerDrawData {
+        glm::mat4                    Transform;
+        VkDeviceAddress              VertexBufferAddress;
+        int32_t                      MaterialIdx;
+        VkDrawIndexedIndirectCommand Command;
+    };
+
+    std::optional<Buffer> mDrawCountsBuffer;
+
+    std::optional<Buffer> mPrimitiveBufferOpaque;
+    std::optional<Buffer> mPrimitiveBufferMasked;
+    std::optional<Buffer> mPrimitiveBufferBlended;
+
+    std::optional<Buffer> mInstanceBufferOpaque;
+    std::optional<Buffer> mInstanceBufferMasked;
+    std::optional<Buffer> mInstanceBufferBlended;
+
+    std::optional<Buffer> mDrawBufferOpaque;
+    std::optional<Buffer> mDrawBufferMasked;
+    std::optional<Buffer> mDrawBufferBlended;
 
     // Object whose outline should be drawn:
     std::optional<SceneKey> mLastHighlightedObjKey = std::nullopt;

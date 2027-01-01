@@ -15,7 +15,9 @@ class DescriptorSetLayoutBuilder {
 
     DescriptorSetLayoutBuilder &AddUniformBuffer(uint32_t binding, uint32_t stages, uint32_t count = 1);
     DescriptorSetLayoutBuilder &AddStorageBuffer(uint32_t binding, uint32_t stages, uint32_t count = 1);
-    DescriptorSetLayoutBuilder &AddCombinedSampler(uint32_t binding, uint32_t stages, uint32_t count = 1, bool bindless = false);
+    DescriptorSetLayoutBuilder &AddCombinedSampler(
+        uint32_t binding, uint32_t stages, uint32_t count = 1, bool bindless = false
+    );
     DescriptorSetLayoutBuilder &AddStorageImage(uint32_t binding, uint32_t stages, uint32_t count = 1);
 
     VkDescriptorSetLayout Build(VulkanContext &ctx);
@@ -61,7 +63,9 @@ std::vector<VkDescriptorSet> Allocate(
     VulkanContext &ctx, VkDescriptorPool pool, std::span<VkDescriptorSetLayout> layouts, void *pNext = nullptr
 );
 
-VkDescriptorSet AllocateBindless(VulkanContext &ctx, VkDescriptorPool pool, VkDescriptorSetLayout &layout, uint32_t variableCount);
+VkDescriptorSet AllocateBindless(
+    VulkanContext &ctx, VkDescriptorPool pool, VkDescriptorSetLayout &layout, uint32_t variableCount
+);
 
 namespace Write
 {

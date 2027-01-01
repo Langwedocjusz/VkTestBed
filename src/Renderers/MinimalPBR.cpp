@@ -663,9 +663,9 @@ void MinimalPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
 
         auto instanceCallback = [&](VkCommandBuffer cmd, Drawable &drawable, Instance &instance) {
             ShadowmapHandler::PCData data{
-                .LightMVP       = viewProj * instance.Transform,
-                .VertexBuffer   = drawable.VertexAddress,
-                .MaterialIdx    = 0,
+                .LightMVP     = viewProj * instance.Transform,
+                .VertexBuffer = drawable.VertexAddress,
+                .MaterialIdx  = 0,
             };
 
             mShadowmapHandler->PushConstantOpaque(cmd, data);
@@ -682,9 +682,9 @@ void MinimalPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
 
         auto instanceCallback = [&](VkCommandBuffer cmd, Drawable &drawable, Instance &instance) {
             ShadowmapHandler::PCData data{
-                .LightMVP       = viewProj * instance.Transform,
-                .VertexBuffer   = drawable.VertexAddress,
-                .MaterialIdx    = 0,
+                .LightMVP     = viewProj * instance.Transform,
+                .VertexBuffer = drawable.VertexAddress,
+                .MaterialIdx  = 0,
             };
 
             mShadowmapHandler->PushConstantAlpha(cmd, data);

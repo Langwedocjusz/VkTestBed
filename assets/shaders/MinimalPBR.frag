@@ -1,4 +1,4 @@
-#version 450
+#version 460
 
 #extension GL_GOOGLE_include_directive : require
 #extension GL_EXT_scalar_block_layout : require
@@ -22,10 +22,11 @@
 #include "shadows/ShadowClient.glsl"
 
 layout(location = 0) in VertexData {
-    vec2 TexCoord;
-    vec3 Normal;
-    vec4 Tangent;
-    vec3 FragPos;
+    vec2     TexCoord;
+    vec3     Normal;
+    vec4     Tangent;
+    vec3     FragPos;
+    flat int MaterialIdx;
 } vInData;
 
 layout(location = 0) out vec4 vOutColor;
@@ -72,11 +73,16 @@ layout(set = 2, binding = 1) uniform sampler2D sAOMap;
 #define MATERIAL_SET_IDX 3
 #include "inputs/Material.glsl"
 
-layout(push_constant) uniform PushConstants {
-    mat4 Model;
-    uint VertBuff[2];
-    int  MaterialIdx;
+//layout(push_constant) uniform PushConstants {
+//    mat4 Model;
+//    uint VertBuff[2];
+//    int  MaterialIdx;
+//} uPushConstants;
+
+layout(push_constant) uniform PushConstants{
+    uint DrawBuf[2];
 } uPushConstants;
+
 
 vec3 GetSkyLight(vec3 normal, vec3 view, vec3 diffuse, vec3 f0, float roughness)
 {
@@ -191,7 +197,8 @@ void main()
     //Sample albedo:
     #if defined(MATERIAL_BINDLESS)
     // TODO: Bad name, temporarily to make code below work the same as bindful path.
-    MaterialInfo uMaterial = Materials[uPushConstants.MaterialIdx];
+    //MaterialInfo uMaterial = Materials[uPushConstants.MaterialIdx];
+    MaterialInfo uMaterial = Materials[vInData.MaterialIdx];
 
     vec4 albedo = textureBindless(uMaterial.IdxAlbedo, vInData.TexCoord);
     #elif defined(MATERIAL_BINDFUL)

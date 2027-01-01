@@ -76,6 +76,7 @@ constexpr BufferUsage IndexBuffer         = VK_BUFFER_USAGE_INDEX_BUFFER_BIT;
 constexpr BufferUsage TransferSrc         = VK_BUFFER_USAGE_TRANSFER_SRC_BIT;
 constexpr BufferUsage TransferDst         = VK_BUFFER_USAGE_TRANSFER_DST_BIT;
 constexpr BufferUsage ShaderDeviceAddress = VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT;
+constexpr BufferUsage IndirectBuffer      = VK_BUFFER_USAGE_INDIRECT_BUFFER_BIT;
 }; // namespace buffer_usage
 
 namespace alloc_create

@@ -7,15 +7,22 @@
 
 layout(location = 0) in VertexData {
     vec2 TexCoord;
+    flat int MaterialIdx;
 } vInData;
 
 #define MATERIAL_SET_IDX 0
 #include "../inputs/Material.glsl"
 
-layout(push_constant) uniform constants {
-    mat4 MVP;
-    uint VertBuff[2];
-    int  MaterialIdx;
+//layout(push_constant) uniform constants {
+//    mat4 MVP;
+//    uint VertBuff[2];
+//    int  MaterialIdx;
+//} uPushConstants;
+
+layout(push_constant) uniform PushConstants{
+    mat4 LightVP;
+    uint DrawBuf[2];
+    uint Padding[2];
 } uPushConstants;
 
 void main()
@@ -23,7 +30,8 @@ void main()
     //Sample albedo:
     #if defined(MATERIAL_BINDLESS)
     // TODO: Bad name, temporarily to make code below work the same.
-    MaterialInfo uMaterial = Materials[uPushConstants.MaterialIdx];
+    //MaterialInfo uMaterial = Materials[uPushConstants.MaterialIdx];
+    MaterialInfo uMaterial = Materials[vInData.MaterialIdx];
 
     vec4 albedo = texture(sTextures[nonuniformEXT(uMaterial.IdxAlbedo)], vInData.TexCoord);
     #elif defined(MATERIAL_BINDFUL)

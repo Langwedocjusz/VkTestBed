@@ -194,6 +194,24 @@ BindlessPbrRenderer::BindlessPbrRenderer(VulkanContext &ctx, ShaderManager &mana
             });
         };
 
+        auto MakeDrawCountBuffer = [&](const std::string &name) -> Buffer {
+            // NOTE: TransferDst needed here to make VkCmdFillBuffer work:
+            return Buffer(mCtx, {
+                .Name  = name,
+                .Size  = 1 * sizeof(uint32_t),
+                .Usage = StorageBuffer | ShaderDeviceAddress | TransferDst | IndirectBuffer,
+            });
+        };
+
+        auto MakeIndirectBuffers = [&](const std::string &name, Buffer &primBuf, Buffer &instBuf) -> IndirectBuffers {
+            return IndirectBuffers{
+                .Primitive = &primBuf,
+                .Instance  = &instBuf,
+                .Draw      = MakeDrawBuffer(name + "DrawBuffer"),
+                .Count     = MakeDrawCountBuffer(name + "CountBuffer"),
+            };
+        };
+
         mPrimitiveBufferOpaque  = MakePrimitiveBuffer("BindlessPBRPrimitiveBufferOpaque");
         mPrimitiveBufferMasked  = MakePrimitiveBuffer("BindlessPBRPrimitiveBufferMasked");
         mPrimitiveBufferBlended = MakePrimitiveBuffer("BindlessPBRPrimitiveBufferBlended");
@@ -202,16 +220,24 @@ BindlessPbrRenderer::BindlessPbrRenderer(VulkanContext &ctx, ShaderManager &mana
         mInstanceBufferMasked  = MakeInstanceBuffer("BindlessPBRInstanceBufferMasked");
         mInstanceBufferBlended = MakeInstanceBuffer("BindlessPBRInstanceBufferBlended");
 
-        mDrawBufferOpaque  = MakeDrawBuffer("BindlessPBRDrawBufferOpaque");
-        mDrawBufferMasked  = MakeDrawBuffer("BindlessPBRDrawBufferMasked");
-        mDrawBufferBlended = MakeDrawBuffer("BindlessPBRDrawBufferBlended");
+        //mDrawBufferOpaque  = MakeDrawBuffer("BindlessPBRDrawBufferOpaque");
+        //mDrawBufferMasked  = MakeDrawBuffer("BindlessPBRDrawBufferMasked");
+        //mDrawBufferBlended = MakeDrawBuffer("BindlessPBRDrawBufferBlended");
+        //mDrawCountsBuffer = MakeDrawCountBuffer("BindlessPBRDrawCountsBuffer");
 
-        // NOTE: TransferDst needed here to make VkCmdFillBuffer work:
-        mDrawCountsBuffer = Buffer(mCtx, {
-            .Name  = "BindlessPBRDrawCountsBuffer",
-            .Size  = 3 * sizeof(uint32_t),
-            .Usage = StorageBuffer | ShaderDeviceAddress | TransferDst | IndirectBuffer,
-        });
+        mIndirectBuffersOpaque  = MakeIndirectBuffers("BindlessPBROpaque", *mPrimitiveBufferOpaque, *mInstanceBufferOpaque);
+        mIndirectBuffersMasked  = MakeIndirectBuffers("BindlessPBRMasked", *mPrimitiveBufferMasked, *mInstanceBufferMasked);
+        mIndirectBuffersBlended = MakeIndirectBuffers("BindlessPBRBlended", *mPrimitiveBufferBlended, *mInstanceBufferBlended);
+
+        for (size_t i=0; i<ShadowmapHandler::NumCascades; i++)
+        {
+            auto opaqueBuf = MakeIndirectBuffers("BindlessPBRShadowOpaque", *mPrimitiveBufferOpaque, *mInstanceBufferOpaque);
+            auto maskedBuf = MakeIndirectBuffers("BindlessPBRShadowOpaque", *mPrimitiveBufferMasked, *mInstanceBufferMasked);
+
+            mIndirectBuffersShadowOpaque.push_back(std::move(opaqueBuf));
+            mIndirectBuffersShadowMasked.push_back(std::move(maskedBuf));
+        }
+
         // clang-format on
     }
 
@@ -826,67 +852,80 @@ void BindlessPbrRenderer::OnRender([[maybe_unused]] std::optional<SceneKey> high
 
 void BindlessPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
 {
-    // TODO: Implement this:
-    (void)cmd; (void)stats;
-    /*
-    auto drawOpaque = [&](VkCommandBuffer cmd, glm::mat4 viewProj) {
-        auto instanceCallback = [&](VkCommandBuffer cmd, Drawable &drawable, Instance &instance) {
-            ShadowmapHandler::PCData data{
-                .LightMVP     = viewProj * instance.Transform,
-                .VertexBuffer = *drawable.VertexBuffer.Address,
-                .MaterialIdx  = drawable.MaterialIdx,
-            };
+    (void)stats;
 
-            mShadowmapHandler->PushConstantOpaque(cmd, data);
+    auto matrices = mShadowmapHandler->GetMatrices();
+
+    for (size_t i=0; i<ShadowmapHandler::NumCascades; i++)
+    {
+        PrepareIndirectDraws(cmd, mIndirectBuffersShadowOpaque[i], matrices[i], mInstanceCountOpaque);
+        PrepareIndirectDraws(cmd, mIndirectBuffersShadowMasked[i], matrices[i], mInstanceCountMasked);
+    }
+
+    auto drawOpaque = [&](VkCommandBuffer cmd, glm::mat4 viewProj, size_t idx) {
+        auto &buffers = mIndirectBuffersShadowOpaque[idx];
+        
+        ShadowmapHandler::PCData data{
+            .LightVP    = viewProj,
+            .DrawBuffer = *buffers.Draw.Address,
+            .Padding    = {0,0}
         };
+        mShadowmapHandler->PushConstantOpaque(cmd, data);
 
-        DrawOpaque(cmd, viewProj, instanceCallback, stats);
+        vkCmdSetCullMode(cmd, VK_CULL_MODE_BACK_BIT);
+        DrawIndirect(cmd, buffers);
     };
 
-    auto drawAlpha = [&](VkCommandBuffer cmd, glm::mat4 viewProj) {
+    auto drawAlpha = [&](VkCommandBuffer cmd, glm::mat4 viewProj, size_t idx) {
+        auto &buffers = mIndirectBuffersShadowMasked[idx];
+
         mShadowmapHandler->BindAlphaMaterialDS(cmd, mMaterialDescriptorSet);
-
-        auto instanceCallback = [&](VkCommandBuffer cmd, Drawable &drawable, Instance &instance) {
-            ShadowmapHandler::PCData data{
-                .LightMVP     = viewProj * instance.Transform,
-                .VertexBuffer = *drawable.VertexBuffer.Address,
-                .MaterialIdx  = drawable.MaterialIdx,
-            };
-
-            mShadowmapHandler->PushConstantAlpha(cmd, data);
+        
+        ShadowmapHandler::PCData data{
+            .LightVP    = viewProj,
+            .DrawBuffer = *buffers.Draw.Address,
+            .Padding    = {0,0}
         };
+        mShadowmapHandler->PushConstantOpaque(cmd, data);
 
-        DrawMasked(cmd, viewProj, instanceCallback, stats);
+        vkCmdSetCullMode(cmd, VK_CULL_MODE_NONE);
+        DrawIndirect(cmd, buffers);
     };
 
     mIndexDataManager.BindIndexBuffer(cmd);
     mShadowmapHandler->DrawShadowmaps(cmd, drawOpaque, drawAlpha);
-    */
 }
 
-void BindlessPbrRenderer::PrepareIndirectDraws(VkCommandBuffer cmd, Buffer &primBuf, Buffer &instBuf, Buffer &drawBuf, Buffer &countBuf, int32_t drawableType, int32_t instanceCount)
+void BindlessPbrRenderer::PrepareIndirectDraws(VkCommandBuffer cmd, IndirectBuffers &buffers, glm::mat4 viewProj, int32_t instanceCount)
 {
+    // Synchronize zeroing and previous frame reads:
+    barrier::ReadToFill(cmd, buffers.Count);
+
+    // Zero count buffer:
+    vkCmdFillBuffer(cmd, buffers.Count.Handle, 0, VK_WHOLE_SIZE, 0);
+
+    // Synchronize zeroing and cull shader:
+    barrier::FillToCull(cmd, buffers.Count);
+
+    // Dispatch cull shader:
     struct PCData{
         glm::mat4          ViewProjection;
         VkDeviceAddress    PrimBuf;
         VkDeviceAddress    InstBuf;
         VkDeviceAddress    DrawBuf;
         VkDeviceAddress    CountBuf;
-        int32_t            DrawableType;
         int32_t            InstanceCount;
-        std::array<uint,2> Padding;
+        std::array<uint,3> Padding;
     };
-
-    // Dispatch cull shader:
+    
     PCData data{
-        .ViewProjection = mCamUBOData.CameraViewProjection,
-        .PrimBuf        = *primBuf.Address,
-        .InstBuf        = *instBuf.Address,
-        .DrawBuf        = *drawBuf.Address,
-        .CountBuf       = *countBuf.Address,
-        .DrawableType   = drawableType,
+        .ViewProjection = viewProj,
+        .PrimBuf        = *buffers.Primitive->Address,
+        .InstBuf        = *buffers.Instance->Address,
+        .DrawBuf        = *buffers.Draw.Address,
+        .CountBuf       = *buffers.Count.Address,
         .InstanceCount  = instanceCount,
-        .Padding        = {0,0},
+        .Padding        = {0,0,0},
     };
 
     mCullPipeline.Bind(cmd);
@@ -894,29 +933,22 @@ void BindlessPbrRenderer::PrepareIndirectDraws(VkCommandBuffer cmd, Buffer &prim
     mCullPipeline.Dispatch(cmd, instanceCount, 1, 1);
 
     // Synchronize culling with downstream indirect draws:
-    barrier::CullToIndirectSSBO(cmd, drawBuf);
+    barrier::CullToIndirectSSBO(cmd, buffers.Draw);
+
+    // Synchronize count access with downstream indirect draws
+    // TODO: Barrier here could be less restrictive:
+    barrier::CullToIndirectSSBO(cmd, buffers.Count);
 }
 
 void BindlessPbrRenderer::MainVisibilityPass(VkCommandBuffer cmd, DrawStats &stats)
 {
     (void)stats;
 
-    // Synchronize zeroing and previous frame reads:
-    barrier::ReadToFill(cmd, *mDrawCountsBuffer);
+    const auto viewProj = mCamUBOData.CameraViewProjection;
 
-    // Zero counts buffer:
-    vkCmdFillBuffer(cmd, mDrawCountsBuffer->Handle, 0, VK_WHOLE_SIZE, 0);
-    
-    // Synchronize zeroing and cull shader:
-    barrier::FillToCull(cmd, *mDrawCountsBuffer);
-
-    PrepareIndirectDraws(cmd, *mPrimitiveBufferOpaque, *mInstanceBufferOpaque, *mDrawBufferOpaque, *mDrawCountsBuffer, 0, mInstanceCountOpaque);
-    PrepareIndirectDraws(cmd, *mPrimitiveBufferMasked, *mInstanceBufferMasked, *mDrawBufferMasked, *mDrawCountsBuffer, 1, mInstanceCountMasked);
-    PrepareIndirectDraws(cmd, *mPrimitiveBufferBlended, *mInstanceBufferBlended, *mDrawBufferBlended, *mDrawCountsBuffer, 2, mInstanceCountBlended); 
-
-    // Synchronize count access with downstream indirect draws
-    // TODO: Barrier here could be less restrictive:
-    barrier::CullToIndirectSSBO(cmd, *mDrawCountsBuffer);
+    PrepareIndirectDraws(cmd, *mIndirectBuffersOpaque, viewProj, mInstanceCountOpaque);
+    PrepareIndirectDraws(cmd, *mIndirectBuffersMasked, viewProj, mInstanceCountMasked);
+    PrepareIndirectDraws(cmd, *mIndirectBuffersBlended, viewProj, mInstanceCountBlended); 
 }
 
 void BindlessPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
@@ -950,7 +982,7 @@ void BindlessPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
         mZPrepassOpaquePipeline.BindDescriptorSet(cmd, mDynamicDS->DescriptorSet(), 0);
 
         mZPrepassOpaquePipeline.PushConstants(cmd, PCData{
-            .DrawBuffer = *mDrawBufferOpaque->Address,
+            .DrawBuffer = *mIndirectBuffersOpaque->Draw.Address,
         });
 
         DrawOpaque(cmd);
@@ -970,7 +1002,7 @@ void BindlessPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)
         mZPrepassAlphaPipeline.BindDescriptorSet(cmd, mMaterialDescriptorSet, 1);
 
         mZPrepassAlphaPipeline.PushConstants(cmd, PCData{
-            .DrawBuffer      = *mDrawBufferMasked->Address,
+            .DrawBuffer      = *mIndirectBuffersMasked->Draw.Address,
             .AlphaToCoverage = static_cast<int32_t>(mEnableAlphaToCoverage),
             .Padding         = 0,
         });
@@ -1029,7 +1061,7 @@ void BindlessPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
         vkCmdSetAlphaToCoverageEnableEXT(cmd, VK_FALSE);
 
         mMainPipeline.PushConstants(cmd, PCData{
-            .DrawBuffer = *mDrawBufferOpaque->Address,
+            .DrawBuffer = *mIndirectBuffersOpaque->Draw.Address,
         });
 
         DrawOpaque(cmd);
@@ -1038,7 +1070,7 @@ void BindlessPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
         vkCmdSetAlphaToCoverageEnableEXT(cmd, mEnableAlphaToCoverage ? VK_TRUE : VK_FALSE);
         
         mMainPipeline.PushConstants(cmd, PCData{
-            .DrawBuffer = *mDrawBufferMasked->Address,
+            .DrawBuffer = *mIndirectBuffersMasked->Draw.Address,
         });
 
         DrawMasked(cmd);
@@ -1050,7 +1082,7 @@ void BindlessPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
         vkCmdSetAlphaToCoverageEnableEXT(cmd, VK_FALSE);
 
         mMainPipeline.PushConstants(cmd, PCData{
-            .DrawBuffer = *mDrawBufferBlended->Address,
+            .DrawBuffer = *mIndirectBuffersBlended->Draw.Address,
         });
 
         DrawBlended(cmd);
@@ -1298,70 +1330,39 @@ void BindlessPbrRenderer::DrawAllInstancesFrustumCulled(
     stats.NumBinds += 3;
 }
 
+void BindlessPbrRenderer::DrawIndirect(VkCommandBuffer cmd, IndirectBuffers &buffers)
+{
+    vkCmdDrawIndexedIndirectCount(
+        cmd, 
+        buffers.Draw.Handle, 
+        offsetof(PerDrawData, Command), 
+        buffers.Count.Handle, 
+        0,
+        InstanceBufferCapacity,
+        sizeof(PerDrawData)
+    );
+}
+
 
 void BindlessPbrRenderer::DrawOpaque(VkCommandBuffer cmd)
 {
     vkCmdSetCullMode(cmd, VK_CULL_MODE_BACK_BIT);
 
-    //for (auto key : mOpaqueDrawableKeys)
-    //{
-    //    auto &drawable = mDrawables.at(key);
-    //
-    //    DrawAllInstancesFrustumCulled(cmd, drawable, viewProj, instanceCallback, stats);
-    //}
-
-    vkCmdDrawIndexedIndirectCount(
-        cmd, 
-        mDrawBufferOpaque->Handle, 
-        offsetof(PerDrawData, Command), 
-        mDrawCountsBuffer->Handle, 
-        0 * sizeof(int32_t),
-        InstanceBufferCapacity,
-        sizeof(PerDrawData)
-    );
+    DrawIndirect(cmd, *mIndirectBuffersOpaque);
 }
 
 void BindlessPbrRenderer::DrawMasked(VkCommandBuffer cmd)
 {
     vkCmdSetCullMode(cmd, VK_CULL_MODE_NONE);
 
-    //for (auto key : mMaskedDrawableKeys)
-    //{
-    //    auto &drawable = mDrawables.at(key);
-    //
-    //    DrawAllInstancesFrustumCulled(cmd, drawable, viewProj, instanceCallback, stats);
-    //}
-
-    vkCmdDrawIndexedIndirectCount(
-        cmd, 
-        mDrawBufferMasked->Handle, 
-        offsetof(PerDrawData, Command), 
-        mDrawCountsBuffer->Handle, 
-        1 * sizeof(int32_t),
-        InstanceBufferCapacity,
-        sizeof(PerDrawData)
-    );
+    DrawIndirect(cmd, *mIndirectBuffersMasked);
 }
 
 void BindlessPbrRenderer::DrawBlended(VkCommandBuffer cmd)
 {
     vkCmdSetCullMode(cmd, VK_CULL_MODE_BACK_BIT);
 
-    //for (auto key : mBlendedDrawableKeys)
-    //{
-    //    auto &drawable = mDrawables.at(key);
-    //    DrawAllInstancesFrustumCulled(cmd, drawable, viewProj, instanceCallback, stats);
-    //}
-
-    vkCmdDrawIndexedIndirectCount(
-        cmd, 
-        mDrawBufferBlended->Handle, 
-        offsetof(PerDrawData, Command), 
-        mDrawCountsBuffer->Handle, 
-        2 * sizeof(int32_t),
-        InstanceBufferCapacity,
-        sizeof(PerDrawData)
-    );
+    DrawIndirect(cmd, *mIndirectBuffersBlended);
 }
 
 void BindlessPbrRenderer::LoadScene(const Scene &scene)

@@ -122,8 +122,16 @@ class BindlessPbrRenderer final : public IRenderer {
     void LoadMeshMaterials(const Scene &scene);
     void LoadObjects(const Scene &scene);
 
-    void PrepareIndirectDraws(VkCommandBuffer cmd, Buffer &primBuf, Buffer &instBuf, Buffer &drawBuf, Buffer &countBuf, int32_t drawableType, int32_t instanceCount);
+    struct IndirectBuffers{
+        Buffer* Primitive;
+        Buffer* Instance;
+        Buffer  Draw;
+        Buffer  Count;
+    };
+
+    void PrepareIndirectDraws(VkCommandBuffer cmd, IndirectBuffers &buffers, glm::mat4 viewProj, int32_t instanceCount);
     void MainVisibilityPass(VkCommandBuffer cmd, DrawStats &stats);
+    void DrawIndirect(VkCommandBuffer cmd, IndirectBuffers &buffers);
     void ShadowPass(VkCommandBuffer cmd, DrawStats &stats);
     void Prepass(VkCommandBuffer cmd, DrawStats &stats);
     void MainPass(VkCommandBuffer cmd, DrawStats &stats);
@@ -281,15 +289,6 @@ class BindlessPbrRenderer final : public IRenderer {
         std::array<uint32_t, 3>  Padding;
     };
 
-    struct PerDrawData {
-        glm::mat4                    Transform;
-        VkDeviceAddress              VertexBufferAddress;
-        int32_t                      MaterialIdx;
-        VkDrawIndexedIndirectCommand Command;
-    };
-
-    std::optional<Buffer> mDrawCountsBuffer;
-
     std::optional<Buffer> mPrimitiveBufferOpaque;
     std::optional<Buffer> mPrimitiveBufferMasked;
     std::optional<Buffer> mPrimitiveBufferBlended;
@@ -298,9 +297,19 @@ class BindlessPbrRenderer final : public IRenderer {
     std::optional<Buffer> mInstanceBufferMasked;
     std::optional<Buffer> mInstanceBufferBlended;
 
-    std::optional<Buffer> mDrawBufferOpaque;
-    std::optional<Buffer> mDrawBufferMasked;
-    std::optional<Buffer> mDrawBufferBlended;
+    struct PerDrawData {
+        glm::mat4                    Transform;
+        VkDeviceAddress              VertexBufferAddress;
+        int32_t                      MaterialIdx;
+        VkDrawIndexedIndirectCommand Command;
+    };
+
+    std::optional<IndirectBuffers> mIndirectBuffersOpaque;
+    std::optional<IndirectBuffers> mIndirectBuffersMasked;
+    std::optional<IndirectBuffers> mIndirectBuffersBlended;
+
+    std::vector<IndirectBuffers> mIndirectBuffersShadowOpaque;
+    std::vector<IndirectBuffers> mIndirectBuffersShadowMasked;
 
     // Object whose outline should be drawn:
     std::optional<SceneKey> mLastHighlightedObjKey = std::nullopt;

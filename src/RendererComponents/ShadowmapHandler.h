@@ -62,13 +62,18 @@ class ShadowmapHandler {
 // device address of the vertex buffer (vertex pulling mode),
 // and texture bounds of the given material, needed for
 // alpha testing.
-#pragma pack(push, 4)
-    struct PCData {
-        glm::mat4       LightMVP;
-        VkDeviceAddress VertexBuffer;
-        int32_t         MaterialIdx;
+//#pragma pack(push, 4)
+//    struct PCData {
+//        glm::mat4       LightMVP;
+//        VkDeviceAddress VertexBuffer;
+//        int32_t         MaterialIdx;
+//    };
+//#pragma pack(pop)
+    struct PCData{
+        glm::mat4               LightVP;
+        VkDeviceAddress         DrawBuffer;
+        std::array<uint32_t, 2> Padding;
     };
-#pragma pack(pop)
 
     // This variant is for fully opaque geometry:
     void PushConstantOpaque(VkCommandBuffer cmd, PCData &data);
@@ -196,11 +201,11 @@ void ShadowmapHandler::DrawShadowmaps(VkCommandBuffer cmd, OpaqueFn drawOpaque, 
 
         mOpaquePipeline.Bind(cmd);
         common::ViewportScissor(cmd, GetExtent());
-        drawOpaque(cmd, viewProj);
+        drawOpaque(cmd, viewProj, idx);
 
         mAlphaPipeline.Bind(cmd);
         common::ViewportScissor(cmd, GetExtent());
-        drawAlpha(cmd, viewProj);
+        drawAlpha(cmd, viewProj, idx);
 
         vkCmdEndRendering(cmd);
     }

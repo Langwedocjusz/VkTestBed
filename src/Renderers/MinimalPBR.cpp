@@ -655,7 +655,9 @@ void MinimalPbrRenderer::OnRender([[maybe_unused]] std::optional<SceneKey> highl
 
 void MinimalPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
 {
-    auto drawOpaque = [&](VkCommandBuffer cmd, glm::mat4 viewProj) {
+    // TODO: Fix this:
+    (void)cmd; (void)stats;
+    /*auto drawOpaque = [&](VkCommandBuffer cmd, glm::mat4 viewProj) {
         auto materialCallback = [](VkCommandBuffer cmd, Material &material) {
             (void)cmd;
             (void)material;
@@ -693,7 +695,7 @@ void MinimalPbrRenderer::ShadowPass(VkCommandBuffer cmd, DrawStats &stats)
         DrawMasked(cmd, viewProj, materialCallback, instanceCallback, stats);
     };
 
-    mShadowmapHandler->DrawShadowmaps(cmd, drawOpaque, drawAlpha);
+    mShadowmapHandler->DrawShadowmaps(cmd, drawOpaque, drawAlpha);*/
 }
 
 void MinimalPbrRenderer::Prepass(VkCommandBuffer cmd, DrawStats &stats)

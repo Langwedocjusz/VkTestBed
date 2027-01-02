@@ -51,7 +51,7 @@ layout(buffer_reference, std430) writeonly buffer DrawBuffer{
 };
 
 layout(buffer_reference, std430) buffer CountBuffer{
-    int Counts[3];
+    int Count;
 };
 
 
@@ -61,9 +61,8 @@ layout(push_constant) uniform PushConstants {
     InstanceBuffer  InstBuf;
     DrawBuffer      DrawBuf;
     CountBuffer     CountBuf;
-    int             DrawableType;
     int             InstanceCount;
-    uint            Padding[2];
+    uint            Padding[3];
 } uPushConstants;
 
 
@@ -83,10 +82,9 @@ void main()
 
     if (IsVisible(primData.BBoxCenter, primData.BBoxExtent, instanceData.Transform))
     {
-        int         type        = uPushConstants.DrawableType;
         CountBuffer countBuffer = uPushConstants.CountBuf;
 
-        uint drawIdx = atomicAdd(countBuffer.Counts[type], 1);
+        uint drawIdx = atomicAdd(countBuffer.Count, 1);
 
         uPushConstants.DrawBuf.Data[drawIdx] = DrawData(
             instanceData.Transform,

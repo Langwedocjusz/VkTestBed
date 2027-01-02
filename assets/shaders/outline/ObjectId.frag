@@ -12,7 +12,7 @@ layout(location = 0) in VertexData {
 
 layout(location = 0) out uvec4 vOutColor;
 
-#define MATERIAL_SET_IDX 1
+#define MATERIAL_SET_IDX 0
 #include "../inputs/Material.glsl"
 
 layout(push_constant) uniform PushConstants {

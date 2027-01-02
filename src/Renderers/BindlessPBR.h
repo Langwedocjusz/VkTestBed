@@ -143,7 +143,7 @@ class BindlessPbrRenderer final : public IRenderer {
 
     template <typename InstanceFn>
     void DrawAllInstancesFrustumCulled(
-        VkCommandBuffer cmd, Drawable &drawable, glm::mat4 viewProj, InstanceFn instanceCallback, DrawStats &stats
+        VkCommandBuffer cmd, std::vector<DrawableKey> &drawableKeys, glm::mat4 viewProj, InstanceFn instanceCallback, DrawStats &stats
     );
 
     void DrawOpaque(VkCommandBuffer cmd);

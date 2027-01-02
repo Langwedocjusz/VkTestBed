@@ -170,26 +170,26 @@ BindlessPbrRenderer::BindlessPbrRenderer(VulkanContext &ctx, ShaderManager &mana
         // clang-format off
         using namespace vkenum::buffer_usage;
 
-        auto MakePrimitiveBuffer = [&](const std::string &name) -> Buffer {
+        auto MakePrimitiveBuffer = [&](const std::string &name, size_t capacity = PrimitiveBufferCapacity) -> Buffer {
             return Buffer(mCtx, {
                 .Name  = name,
-                .Size  = sizeof(PerPrimitiveData) * PrimitiveBufferCapacity,
+                .Size  = sizeof(PerPrimitiveData) * capacity,
                 .Usage = StorageBuffer | ShaderDeviceAddress | TransferDst,
             });
         };
 
-        auto MakeInstanceBuffer = [&](const std::string &name) -> Buffer {
+        auto MakeInstanceBuffer = [&](const std::string &name, size_t capacity = PrimitiveBufferCapacity) -> Buffer {
             return Buffer(mCtx, {
                 .Name  = name,
-                .Size  = sizeof(PerInstanceData) * InstanceBufferCapacity,
+                .Size  = sizeof(PerInstanceData) * capacity,
                 .Usage = StorageBuffer | ShaderDeviceAddress | TransferDst,
             });
         };
 
-        auto MakeDrawBuffer = [&](const std::string &name) -> Buffer {
+        auto MakeDrawBuffer = [&](const std::string &name, size_t capacity = DrawBufferCapacity) -> Buffer {
             return Buffer(mCtx, {
                 .Name  = name,
-                .Size  = sizeof(PerDrawData) * DrawBufferCapacity,
+                .Size  = sizeof(PerDrawData) * capacity,
                 .Usage = StorageBuffer | ShaderDeviceAddress | IndirectBuffer,
             });
         };
@@ -203,11 +203,11 @@ BindlessPbrRenderer::BindlessPbrRenderer(VulkanContext &ctx, ShaderManager &mana
             });
         };
 
-        auto MakeIndirectBuffers = [&](const std::string &name, Buffer &primBuf, Buffer &instBuf) -> IndirectBuffers {
+        auto MakeIndirectBuffers = [&](const std::string &name, Buffer &primBuf, Buffer &instBuf, size_t capacity = DrawBufferCapacity) -> IndirectBuffers {
             return IndirectBuffers{
                 .Primitive = &primBuf,
                 .Instance  = &instBuf,
-                .Draw      = MakeDrawBuffer(name + "DrawBuffer"),
+                .Draw      = MakeDrawBuffer(name + "DrawBuffer", capacity),
                 .Count     = MakeDrawCountBuffer(name + "CountBuffer"),
             };
         };
@@ -219,11 +219,6 @@ BindlessPbrRenderer::BindlessPbrRenderer(VulkanContext &ctx, ShaderManager &mana
         mInstanceBufferOpaque  = MakeInstanceBuffer("BindlessPBRInstanceBufferOpaque");
         mInstanceBufferMasked  = MakeInstanceBuffer("BindlessPBRInstanceBufferMasked");
         mInstanceBufferBlended = MakeInstanceBuffer("BindlessPBRInstanceBufferBlended");
-
-        //mDrawBufferOpaque  = MakeDrawBuffer("BindlessPBRDrawBufferOpaque");
-        //mDrawBufferMasked  = MakeDrawBuffer("BindlessPBRDrawBufferMasked");
-        //mDrawBufferBlended = MakeDrawBuffer("BindlessPBRDrawBufferBlended");
-        //mDrawCountsBuffer = MakeDrawCountBuffer("BindlessPBRDrawCountsBuffer");
 
         mIndirectBuffersOpaque  = MakeIndirectBuffers("BindlessPBROpaque", *mPrimitiveBufferOpaque, *mInstanceBufferOpaque);
         mIndirectBuffersMasked  = MakeIndirectBuffers("BindlessPBRMasked", *mPrimitiveBufferMasked, *mInstanceBufferMasked);
@@ -237,7 +232,6 @@ BindlessPbrRenderer::BindlessPbrRenderer(VulkanContext &ctx, ShaderManager &mana
             mIndirectBuffersShadowOpaque.push_back(std::move(opaqueBuf));
             mIndirectBuffersShadowMasked.push_back(std::move(maskedBuf));
         }
-
         // clang-format on
     }
 
@@ -560,8 +554,8 @@ void BindlessPbrRenderer::RebuildOwnPipelines()
         .DepthTest           = true,
         .DynamicState        = {VK_DYNAMIC_STATE_CULL_MODE},
         .DescriptorOverrides = {
-            {0, mDynamicDS->DescriptorSetLayout()}, 
-            {1, mMaterialDescriptorSetLayout}
+            //{0, mDynamicDS->DescriptorSetLayout()}, 
+            {0, mMaterialDescriptorSetLayout}
         },
     });
     // clang-format on
@@ -1102,9 +1096,6 @@ void BindlessPbrRenderer::MainPass(VkCommandBuffer cmd, DrawStats &stats)
 
 void BindlessPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedObj)
 {
-    // TODO: Implement this:
-    (void)cmd; (void)highlightedObj;
-    /*
     // Update selected drawables list if necessary:
     if (highlightedObj != mLastHighlightedObjKey)
     {
@@ -1166,9 +1157,6 @@ void BindlessPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedO
             if (!drawable.IsVisible(mCamUBOData.CameraViewProjection, instanceId))
                 break;
 
-            // Bind all per-drawable resources:
-            // drawable.BindGeometryBuffers(cmd);
-
             // Push per-instance data:
             auto &model = drawable.Instances.at(instanceId).Transform;
 
@@ -1224,9 +1212,6 @@ void BindlessPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedO
             if (!drawable.IsVisible(mCamUBOData.CameraViewProjection, instanceId))
                 break;
 
-            // Bind all per-drawable resources:
-            // drawable.BindGeometryBuffers(cmd);
-
             // Push per-instance data:
             auto &model = drawable.Instances.at(instanceId).Transform;
 
@@ -1244,90 +1229,93 @@ void BindlessPbrRenderer::OutlinePass(VkCommandBuffer cmd, SceneKey highlightedO
 
         vkCmdEndRendering(cmd);
     }
-    */
 }
 
 void BindlessPbrRenderer::RenderObjectId(VkCommandBuffer cmd, float x, float y)
 {
-    // TODO: Implement this
-    (void)cmd; (void)x; (void)y;
-
-    //// Calculate camera matrix:
-    //float pixel_dx = 1.0f / static_cast<float>(mRenderTarget->Img.Info.extent.width);
-    //float pixel_dy = 1.0f / static_cast<float>(mRenderTarget->Img.Info.extent.height);
-    //
-    //float xmin = x * pixel_dx * mInternalResolutionScale;
-    //float ymin = y * pixel_dy * mInternalResolutionScale;
-    //
-    //float xmax = xmin + pixel_dx;
-    //float ymax = ymin + pixel_dy;
-    //
-    //glm::mat4 viewProj = mCamera.GetViewProjRestrictedRange(xmin, xmax, ymin, ymax);
-    //
-    //// Draw all drawables, outputting their object id as fragment color:
-    //mObjectIdPipeline.Bind(cmd);
-    //common::ViewportScissor(cmd, VkExtent2D{1, 1});
-    //
+    // Calculate camera matrix:
+    float pixel_dx = 1.0f / static_cast<float>(mRenderTarget->Img.Info.extent.width);
+    float pixel_dy = 1.0f / static_cast<float>(mRenderTarget->Img.Info.extent.height);
+    
+    float xmin = x * pixel_dx * mInternalResolutionScale;
+    float ymin = y * pixel_dy * mInternalResolutionScale;
+    
+    float xmax = xmin + pixel_dx;
+    float ymax = ymin + pixel_dy;
+    
+    glm::mat4 viewProj = mCamera.GetViewProjRestrictedRange(xmin, xmax, ymin, ymax);
+    
+    // Draw all drawables, outputting their object id as fragment color:
+    mObjectIdPipeline.Bind(cmd);
+    common::ViewportScissor(cmd, VkExtent2D{1, 1});
+    
     //mObjectIdPipeline.BindDescriptorSet(cmd, mDynamicDS->DescriptorSet(), 0);
-    //mObjectIdPipeline.BindDescriptorSet(cmd, mMaterialDescriptorSet, 1);
-    //
-    //auto instanceCallback = [this, viewProj](VkCommandBuffer cmd, Drawable &drawable, Instance &instance) {
-    //    struct PCData {
-    //        glm::mat4       Model;
-    //        VkDeviceAddress VertexBuffer;
-    //        uint32_t        ObjectId;
-    //        int32_t         MaterialIdx;
-    //    };
-    //    // clang-format off
-    //    mObjectIdPipeline.PushConstants(cmd, PCData{
-    //        .Model          = viewProj * instance.Transform,
-    //        .VertexBuffer   = *drawable.VertexBuffer.Address,
-    //        .ObjectId       = instance.ObjectId,
-    //        .MaterialIdx    = drawable.MaterialIdx,
-    //    });
-    //    // clang-format on
-    //};
-    //
-    //DrawStats stats;
-    //
-    //mIndexDataManager.BindIndexBuffer(cmd);
-    //
-    //DrawOpaque(cmd, viewProj, instanceCallback, stats);
-    //DrawMasked(cmd, viewProj, instanceCallback, stats);
-    //DrawBlended(cmd, viewProj, instanceCallback, stats);
+    mObjectIdPipeline.BindDescriptorSet(cmd, mMaterialDescriptorSet, 0);
+    
+    auto instanceCallback = [this, viewProj](VkCommandBuffer cmd, Drawable &drawable, Instance &instance) {
+        struct PCData {
+            glm::mat4       MVP;
+            VkDeviceAddress VertexBuffer;
+            uint32_t        ObjectId;
+            int32_t         MaterialIdx;
+        };
+        // clang-format off
+        mObjectIdPipeline.PushConstants(cmd, PCData{
+            .MVP            = viewProj * instance.Transform,
+            .VertexBuffer   = *drawable.VertexBuffer.Address,
+            .ObjectId       = instance.ObjectId,
+            .MaterialIdx    = drawable.MaterialIdx,
+        });
+        // clang-format on
+    };
+    
+    DrawStats stats{};
+    
+    mIndexDataManager.BindIndexBuffer(cmd);
+
+    vkCmdSetCullMode(cmd, VK_CULL_MODE_BACK_BIT);
+    DrawAllInstancesFrustumCulled(cmd, mOpaqueDrawableKeys, viewProj, instanceCallback, stats);
+    
+    vkCmdSetCullMode(cmd, VK_CULL_MODE_NONE);
+    DrawAllInstancesFrustumCulled(cmd, mMaskedDrawableKeys, viewProj, instanceCallback, stats);
+    
+    vkCmdSetCullMode(cmd, VK_CULL_MODE_BACK_BIT);
+    DrawAllInstancesFrustumCulled(cmd, mBlendedDrawableKeys, viewProj, instanceCallback, stats);
 }
 
 template <typename InstanceFn>
 void BindlessPbrRenderer::DrawAllInstancesFrustumCulled(
-    VkCommandBuffer cmd, Drawable &drawable, glm::mat4 viewProj, InstanceFn instanceCallback, DrawStats &stats
+    VkCommandBuffer cmd, std::vector<DrawableKey> &drawableKeys, glm::mat4 viewProj, InstanceFn instanceCallback, DrawStats &stats
 )
 {
     using namespace std::views;
 
-    // If there are no instances to draw, bail before binding anything.
-    if (drawable.EarlyBail(viewProj))
-        return;
+    (void)viewProj;
 
-    // Bind drawable geometry buffers:
-    // drawable.BindGeometryBuffers(cmd);
-
-    // Push per-instance data and issue draw commands:
-    for (auto [idx, instance] : enumerate(drawable.Instances))
+    for (auto key : drawableKeys)
     {
-        // Do frustum culling:
-        if (!drawable.IsVisible(viewProj, idx))
+        auto &drawable = mDrawables.at(key);
+
+        // If there are no instances to draw, bail before binding anything.
+        if (drawable.EarlyBail(viewProj))
             continue;
 
-        // Callback for per-instance binds:
-        instanceCallback(cmd, drawable, instance);
+        // Push per-instance data and issue draw commands:
+        for (auto [idx, instance] : enumerate(drawable.Instances))
+        {
+            // Do frustum culling:
+            if (!drawable.IsVisible(viewProj, idx))
+                continue;
 
-        drawable.Draw(cmd);
+            // Callback for per-instance binds:
+            instanceCallback(cmd, drawable, instance);
 
-        stats.NumDraws++;
-        stats.NumIdx += drawable.IndexCount;
+            drawable.Draw(cmd);
+
+            stats.NumDraws++;
+            stats.NumIdx += drawable.IndexCount;
+        }
     }
-
-    stats.NumBinds += 3;
 }
 
 void BindlessPbrRenderer::DrawIndirect(VkCommandBuffer cmd, IndirectBuffers &buffers)
